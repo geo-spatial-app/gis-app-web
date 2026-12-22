@@ -63,6 +63,7 @@
         'commands':     { title: 'Command Palette',         group: 'Export & Workspace',   description: 'Quick search to open any module, plus a short usage guide.' },
         'voronoi':      { title: 'Service Areas (Thiessen)',group: 'Spatial Analysis',     description: 'Thiessen (Voronoi) service areas for points plus the convex hull.' },
         'timeline':     { title: 'Time Slider',             group: 'Visualization',        description: 'Reveal features progressively by a temporal or numeric field.' },
+        'xyz':          { title: 'XYZ Coordinates',         group: 'Measurements',         description: 'Add X, Y and Z (elevation) fields to the attribute table and show a live coordinates bar.' },
         'labels':       { title: 'Labels',                  group: 'Visualization',        description: 'Show feature labels from a field with size and colour control.' }
     };
     function applyModuleMeta(def) {

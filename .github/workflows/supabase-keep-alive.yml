@@ -1,0 +1,31 @@
+# يمنع إيقاف مشروع Supabase المجاني بسبب عدم النشاط (7 أيام)
+# بيعمل قراءة خفيفة من قاعدة البيانات كل 3 أيام.
+# الرابط والمفتاح العام بيتقروا من js/gis-config.js نفسه، فمفيش أسرار محتاجة تتضاف.
+
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *"   # كل 3 أيام الساعة 6:17 UTC
+  workflow_dispatch:          # تشغيل يدوي من تبويب Actions
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ping Supabase database
+        run: |
+          URL=$(grep -oE "https://[a-z0-9]+\.supabase\.co" js/gis-config.js | head -1)
+          KEY=$(grep -oE "sb_publishable_[A-Za-z0-9_-]+" js/gis-config.js | head -1)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "Supabase URL or key not found in js/gis-config.js"; exit 1
+          fi
+          CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+            "$URL/rest/v1/projects?select=id&limit=1" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+          echo "Supabase responded: $CODE"
+          if [ "$CODE" != "200" ]; then
+            echo "Project may be paused or down — check the Supabase dashboard"; exit 1
+          fi

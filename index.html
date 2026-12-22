@@ -1437,6 +1437,13 @@
         <input type="text" id="uploadFileName" placeholder="مثال: شبكة مياه بغداد" />
         <label>الوصف (اختياري)</label>
         <textarea id="uploadFileDesc" placeholder="وصف الملف"></textarea>
+        <div id="uploadCrsBox" style="display:none;">
+            <label for="uploadCrsSelect">نظام إحداثيات الرسمة</label>
+            <select id="uploadCrsSelect"></select>
+            <div style="font-size:11.5px;color:var(--ui-text-dim, #94a3b8);margin-top:6px;line-height:1.7;">
+                اختار الزون والداتم اللي الرسمة مرسومة عليهم. الوحدات (مم / سم / متر) بتتعرف لوحدها.
+            </div>
+        </div>
         <div style="margin-top:12px;padding:12px;background:var(--ui-surface-2);border-radius:8px;border:2px dashed var(--ui-link);text-align:center;">
             <i class="fas fa-file" style="font-size:24px;color:var(--ui-link);"></i>
             <div id="uploadFileInfo">لم يتم اختيار ملف</div>
@@ -1583,6 +1590,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/togeojson/0.16.0/togeojson.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dxf-parser@1.1.2/dist/dxf-parser.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.15.0/proj4.js"></script>
+<script src="js/gis-dxf.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.12.0/maplibre-gl.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -1936,7 +1944,10 @@
             'category': 'التصنيف', 'class': 'التصنيف', 'elevation': 'الارتفاع', 'ele': 'الارتفاع', 'height': 'الارتفاع',
             'length': 'الطول', 'area': 'المساحة', 'code': 'الكود', 'id': 'المعرّف', 'filename': 'اسم الملف',
             'file': 'الملف', 'status': 'الحالة', 'material': 'المادة', 'diameter': 'القطر', 'depth': 'العمق',
-            'width': 'العرض', 'source': 'المصدر', 'date': 'التاريخ', 'note': 'ملاحظة', 'notes': 'ملاحظات'
+            'width': 'العرض', 'source': 'المصدر', 'date': 'التاريخ', 'note': 'ملاحظة', 'notes': 'ملاحظات',
+            'layer': 'الطبقة', 'text': 'النص', 'block': 'البلوك', 'rotation': 'الدوران',
+            'dia_mm': 'القطر (مم)', 'slope_pct': 'الميل %', 'len_lbl': 'الطول المكتوب', 'id_lbl': 'رقم العنصر',
+            'il': 'منسوب القاع', 'cl': 'منسوب الغطاء'
         };
         const k2 = String(k).toLowerCase();
         return m[k2] || k;
@@ -3985,6 +3996,42 @@
     // ================================================================
     let pendingFile = null;
 
+    // فتح نافذة الرفع لملف واحد (اختيار الملف أو السحب والإفلات)
+    function openUploadModal(file) {
+        pendingFile = file;
+        document.getElementById('uploadFileName').value = file.name.replace(/\.[^.]+$/, '');
+        document.getElementById('uploadFileDesc').value = '';
+        const info = document.getElementById('uploadFileInfo');
+        info.innerHTML = '<i class="fas fa-check-circle" style="color:var(--ui-ok);"></i> ';
+        info.appendChild(document.createTextNode(file.name));
+        const crsBox = document.getElementById('uploadCrsBox');
+        const isDxf = /\.dxf$/i.test(file.name);
+        if (crsBox) {
+            crsBox.style.display = isDxf ? 'block' : 'none';
+            if (isDxf) { fillDxfCrsOptions(); }
+        }
+        document.getElementById('uploadModal').classList.add('active');
+    }
+
+    function fillDxfCrsOptions() {
+        const sel = document.getElementById('uploadCrsSelect');
+        if (!sel || !window.GisDXF) return;
+        const list = window.GisDXF.crsList();
+        let saved = null;
+        try { saved = localStorage.getItem('gisDxfCrs'); } catch (_) {}
+        let zone = 37;
+        try { zone = (typeof appSettings !== 'undefined' && appSettings && appSettings.utmZone) || 37; } catch (_) {}
+        const def = list.some(c => c.id === saved) ? saved : ('wgs84:' + zone);
+        sel.innerHTML = '';
+        list.forEach(function (c) {
+            const o = document.createElement('option');
+            o.value = c.id; o.textContent = c.label;
+            if (c.id === def) o.selected = true;
+            sel.appendChild(o);
+        });
+        if (!sel.value) sel.value = 'wgs84:37';
+    }
+
     document.getElementById('uploadBtn').addEventListener('click', function(e) {
         e.preventDefault();
         document.getElementById('fileInput').click();
@@ -4002,11 +4049,7 @@
                 const base = (shapeFiles.find(f => /\.shp$/i.test(f.name)) || shapeFiles[0]).name.replace(/\.[^.]+$/, '');
                 chosen = new File([blob], base + '.zip', { type: 'application/zip' });
             }
-            pendingFile = chosen;
-            document.getElementById('uploadFileName').value = pendingFile.name.replace(/\.[^.]+$/, '');
-            document.getElementById('uploadFileDesc').value = '';
-            document.getElementById('uploadFileInfo').innerHTML = `<i class="fas fa-check-circle" style="color:var(--ui-ok);"></i> ${pendingFile.name}`;
-            document.getElementById('uploadModal').classList.add('active');
+            openUploadModal(chosen);
         }
         this.value = '';
     });
@@ -4042,8 +4085,9 @@
                 const text = await file.text();
                 geojson = readKML(text);
             } else if (ext === 'dxf') {
-                const text = await file.text();
-                geojson = readDXF(text);
+                const buf = await file.arrayBuffer();
+                geojson = readDXF(buf);
+                if (window.__lastDxfSummary) showSaveStatus(window.__lastDxfSummary);
             } else if (ext === 'geojson' || ext === 'json') {
                 const text = await file.text();
                 geojson = JSON.parse(text);
@@ -4171,44 +4215,15 @@
 
     function readKML(text) { return parseKMLText(text); }
 
-    function readDXF(text) {
-        if (typeof DxfParser === 'undefined') throw new Error('مكتبة قراءة DXF لم يتم تحميلها.');
-        const parser = new DxfParser();
-        const dxf = parser.parseSync(text);
-        const features = [];
-        const n = v => Number(v || 0);
-        (dxf.entities || []).forEach(e => {
-            let geo = null;
-            const props = { type: e.type, layer: e.layer || e.layerName || '' };
-            const point = e.position || (Number.isFinite(e.x) && Number.isFinite(e.y) ? {x:e.x,y:e.y} : null);
-            if (e.type === 'POINT' && point) {
-                geo = { type:'Point', coordinates:[n(point.x), n(point.y)] };
-            } else if (e.type === 'LINE') {
-                const a = e.startPoint || e.start, b = e.endPoint || e.end;
-                if (a && b) geo = { type:'LineString', coordinates:[[n(a.x),n(a.y)],[n(b.x),n(b.y)]] };
-            } else if (e.type === 'LWPOLYLINE' || e.type === 'POLYLINE') {
-                const verts = e.vertices || e.points || [];
-                const coords = verts.map(v => [n(v.x), n(v.y)]).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
-                if (coords.length >= 2) {
-                    const closed = !!e.closed || (coords.length > 2 && coords[0][0] === coords.at(-1)[0] && coords[0][1] === coords.at(-1)[1]);
-                    geo = closed ? {type:'Polygon',coordinates:[[...coords, coords[0][0] === coords.at(-1)[0] && coords[0][1] === coords.at(-1)[1] ? coords.at(-1) : coords[0]]]}
-                                 : {type:'LineString',coordinates:coords};
-                }
-            } else if (e.type === 'CIRCLE' && e.center) {
-                const cx=n(e.center.x), cy=n(e.center.y), r=Math.abs(n(e.radius)) || 1, coords=[];
-                for (let i=0;i<=64;i++){ const a=(i/64)*2*Math.PI; coords.push([cx+r*Math.cos(a),cy+r*Math.sin(a)]); }
-                geo = {type:'Polygon',coordinates:[coords]};
-            }
-            if (geo) features.push({type:'Feature',properties:props,geometry:geo});
-        });
-        if (!features.length) throw new Error('لم يتم العثور على عناصر DXF مدعومة (POINT/LINE/POLYLINE/CIRCLE).');
-        const fc={type:'FeatureCollection',features};
-        const first=findFirstCoordinate(features[0].geometry.coordinates);
-        if (first && (Math.abs(first[0]) > 180 || Math.abs(first[1]) > 90)) {
-            // DXF CAD غالباً يكون بإحداثيات مسقطة/محلية؛ لا يمكن معرفة الإسقاط بدون معلومات مرجعية.
-            fc._warning='DXF_COORDINATES_NOT_WGS84';
-        }
-        return fc;
+    // قراءة DXF: البلوكات والنصوص والأقواس والوحدات والزون (js/gis-dxf.js)
+    function readDXF(input) {
+        if (!window.GisDXF) throw new Error('قارئ ملفات DXF لم يتم تحميله.');
+        const sel = document.getElementById('uploadCrsSelect');
+        const crs = (sel && sel.value) || 'wgs84:37';
+        try { localStorage.setItem('gisDxfCrs', crs); } catch (_) {}
+        const r = window.GisDXF.read(input, { crs: crs });
+        window.__lastDxfSummary = window.GisDXF.summary(r.stats);
+        return r.fc;
     }
 
     // السحب والإفلات
@@ -4221,14 +4236,14 @@
     });
     uploadArea.addEventListener('drop', function(e) {
         const files = e.dataTransfer && e.dataTransfer.files;
-        if (files && files[0]) { pendingFile = files[0]; document.getElementById('uploadFileName').value = pendingFile.name.replace(/\.[^.]+$/, ''); document.getElementById('uploadFileDesc').value = ''; document.getElementById('uploadFileInfo').innerHTML = `<i class="fas fa-check-circle" style="color:var(--ui-ok);"></i> ${pendingFile.name}`; document.getElementById('uploadModal').classList.add('active'); }
+        if (files && files[0]) { openUploadModal(files[0]); }
     });
 
     const mapWrapperEl = document.querySelector('.map-wrapper');
     ['dragenter','dragover','drop'].forEach(evt => mapWrapperEl.addEventListener(evt, function(e) { e.preventDefault(); }));
     mapWrapperEl.addEventListener('drop', function(e) {
         const files = e.dataTransfer && e.dataTransfer.files;
-        if (files && files[0]) { pendingFile = files[0]; document.getElementById('uploadFileName').value = pendingFile.name.replace(/\.[^.]+$/, ''); document.getElementById('uploadFileDesc').value = ''; document.getElementById('uploadFileInfo').innerHTML = `<i class="fas fa-check-circle" style="color:var(--ui-ok);"></i> ${pendingFile.name}`; document.getElementById('uploadModal').classList.add('active'); }
+        if (files && files[0]) { openUploadModal(files[0]); }
     });
 
     // ================================================================
@@ -6628,6 +6643,7 @@ const items = [
 <script src="js/gis-voronoi.js"></script>
 <script src="js/gis-timeline.js"></script>
 <script src="js/gis-labels.js"></script>
+<script src="js/gis-z.js"></script>
 <script src="js/gis-config.js"></script>
 <script src="js/gis-supabase.js"></script>
 <script src="js/gis-imagery.js"></script>

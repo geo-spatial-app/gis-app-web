@@ -6,7 +6,7 @@
       ويعمل بدون إنترنت عند انقطاعه.
    ================================================================ */
 
-const VERSION = 'gis-water-v58';
+const VERSION = 'gis-water-v59';
 const CACHE = VERSION + '-cache';
 
 /* ملفات التطبيق الأساسية (نخزّنها عند التثبيت) */
@@ -54,6 +54,8 @@ const CORE_ASSETS = [
     './js/gis-export.js',
     './js/gis-osm-extractor.js',
     './js/gis-usage.js',
+    './js/gis-dxf.js',
+    './js/gis-z.js',
     './icons/logo.png',
     './icons/favicon-32.png',
     './icons/icon-192.png',

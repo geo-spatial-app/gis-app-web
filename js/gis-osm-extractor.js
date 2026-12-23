@@ -10,6 +10,9 @@
    ================================================================ */
 (function () {
     'use strict';
+    // بيانات OpenStreetMap يكتبها أي حد: لازم تتنظّف قبل ما تتعرض كـ HTML
+    function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+
     if (!window.GIS) { return; }
 
     var U = window.GIS.util || {};
@@ -432,11 +435,11 @@
                         var tags = f.properties || {};
                         var keys = Object.keys(tags).filter(function (k) { return k.indexOf('osm_') !== 0; }).slice(0, 12);
                         var rows = keys.map(function (k) {
-                            return '<div style="display:flex;gap:6px"><span style="color:#94a3b8;min-width:72px">' + k + '</span><span>' + String(tags[k]) + '</span></div>';
+                            return '<div style="display:flex;gap:6px"><span style="color:#94a3b8;min-width:72px">' + esc(k) + '</span><span>' + esc(tags[k]) + '</span></div>';
                         }).join('');
                         layer.bindPopup('<div style="font-family:Tajawal,sans-serif;font-size:12px;max-height:220px;overflow:auto">' +
-                            (tags.name ? '<div style="font-weight:800;margin-bottom:4px">' + tags.name + '</div>' : '') +
-                            '<div style="color:#7dd3fc;font-size:11px;margin-bottom:4px">' + (tags.osm_type || '') + ' #' + (tags.osm_id || '') + '</div>' +
+                            (tags.name ? '<div style="font-weight:800;margin-bottom:4px">' + esc(tags.name) + '</div>' : '') +
+                            '<div style="color:#7dd3fc;font-size:11px;margin-bottom:4px">' + esc(tags.osm_type || '') + ' #' + esc(tags.osm_id || '') + '</div>' +
                             (rows || '<i style="color:#94a3b8">لا وسوم</i>') + '</div>');
                     }
                 }).addTo(map);

@@ -25,5 +25,5 @@ window.GIS_SUPABASE_CONFIG = {
     redirectUrl: 'https://geo-spatial-app.github.io/gis-app-web/',
 
     /* اسم التطبيق الظاهر في رسايل Supabase */
-    appName: 'GIS Water'
+    appName: 'Geo Platform'
 };

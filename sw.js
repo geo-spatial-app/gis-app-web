@@ -1,12 +1,12 @@
 /* ================================================================
    Service Worker — لتحويل التطبيق إلى PWA قابل للتثبيت والعمل أوفلاين
    المؤلف: أ / أحمد محسوب
-   Strategy: Network-First  (الشبكة أولاً ثم الكاش)
+   Strategy: Network-First لملفات التطبيق، Cache-First لمكتبات الـ CDN
    — يضمن أن التطبيق يعمل بأحدث نسخة دائماً عند وجود إنترنت،
       ويعمل بدون إنترنت عند انقطاعه.
    ================================================================ */
 
-const VERSION = 'gis-water-v59';
+const VERSION = 'gis-water-v60';
 const CACHE = VERSION + '-cache';
 
 /* ملفات التطبيق الأساسية (نخزّنها عند التثبيت) */
@@ -64,18 +64,50 @@ const CORE_ASSETS = [
     './icons/apple-touch-icon.png'
 ];
 
+/* مكتبات الـ CDN (بإصدارات ثابتة): تتخزّن عند التثبيت وتُقرأ من الكاش أولاً،
+   عشان الخريطة والأدوات تشتغل من غير إنترنت فعلاً (البلاطات وتسجيل الدخول محتاجين نت) */
+const CDN_HOSTS = ['unpkg.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const CDN_ASSETS = [
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+    'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+    'https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css',
+    'https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js',
+    'https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js',
+    'https://unpkg.com/@turf/turf@6.5.0/turf.min.js',
+    'https://unpkg.com/shapefile@0.6.6/dist/shapefile.min.js',
+    'https://unpkg.com/shpjs@6.2.0/dist/shp.js',
+    'https://unpkg.com/@mapbox/shp-write@0.4.3/shpwrite.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/togeojson/0.16.0/togeojson.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.15.0/proj4.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.12.0/maplibre-gl.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.12.0/maplibre-gl.css',
+    'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css',
+    'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+    'https://cdn.jsdelivr.net/npm/dxf-parser@1.1.2/dist/dxf-parser.js',
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js',
+    'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap'
+];
+
 /* ---------- التثبيت: تخزين الملفات الأساسية ---------- */
 self.addEventListener('install', function (event) {
     event.waitUntil(
         caches.open(CACHE)
             .then(function (cache) {
                 // addAll يفشل كلياً إن فشل ملف واحد، لذا نخزّن كل ملف على حدة
-                return Promise.all(CORE_ASSETS.map(function (url) {
+                const core = CORE_ASSETS.map(function (url) {
                     return cache.add(new Request(url, { cache: 'reload' }))
                         .catch(function (err) {
                             console.warn('[SW] تعذّر تخزين:', url, err);
                         });
-                }));
+                });
+                const libs = CDN_ASSETS.map(function (url) {
+                    return fetch(url, { mode: 'cors', credentials: 'omit' })
+                        .then(function (res) { if (res && res.ok) { return cache.put(url, res); } })
+                        .catch(function (err) { console.warn('[SW] تعذّر تخزين مكتبة:', url, err); });
+                });
+                return Promise.all(core.concat(libs));
             })
             .then(function () { return self.skipWaiting(); })
     );
@@ -104,7 +136,24 @@ self.addEventListener('fetch', function (event) {
     const url = new URL(req.url);
     if (url.pathname.indexOf('/media/') !== -1) { return; }
 
-    // نتجاهل الطلبات العابرة للنطاقات (Google OAuth / Supabase / CDN) — نتركها للمتصفح
+    // مكتبات الـ CDN: من الكاش أولاً (إصداراتها ثابتة فمش بتتغير)، ولو مش موجودة من الشبكة وتتخزّن
+    if (url.origin !== self.location.origin && CDN_HOSTS.indexOf(url.hostname) !== -1) {
+        event.respondWith(
+            caches.match(req.url, { ignoreVary: true, ignoreSearch: false }).then(function (hit) {
+                if (hit) { return hit; }
+                return fetch(req).then(function (res) {
+                    if (res && (res.ok || res.type === 'opaque')) {
+                        const copy = res.clone();
+                        caches.open(CACHE).then(function (cache) { cache.put(req.url, copy).catch(function () {}); });
+                    }
+                    return res;
+                });
+            })
+        );
+        return;
+    }
+
+    // باقي الطلبات العابرة للنطاقات (Google OAuth / Supabase / بلاطات الخرائط) — نتركها للمتصفح
     if (url.origin !== self.location.origin) { return; }
 
     // طلبات التنقّل (فتح الصفحة / العودة من OAuth): نجلب دائماً من الشبكة

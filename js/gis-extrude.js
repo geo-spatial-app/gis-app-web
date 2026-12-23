@@ -90,7 +90,7 @@
                     style: {
                         version: 8,
                         sources: {
-                            sat: { type: 'raster', tiles: ['https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}'], tileSize: 256, attribution: 'Google' }
+                            sat: { type: 'raster', tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 18, attribution: '© ESRI, Maxar, Earthstar Geographics' }
                         },
                         layers: [{ id: 'bg', type: 'raster', source: 'sat' }]
                     },

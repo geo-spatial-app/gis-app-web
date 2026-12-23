@@ -6,7 +6,7 @@
 (function () {
     'use strict';
 
-    var SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+    var SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
     var LS_URL = 'gisSbUrl';
     var LS_KEY = 'gisSbKey';
     var APP_VERSION = 'v42';
@@ -795,7 +795,17 @@
             saveProject(nm ? nm.value : '').catch(function (e) { toast('فشل: ' + errMsg(e), 'error'); });
         });
         var so = root.querySelector('[data-act="signout"]');
-        if (so) so.addEventListener('click', function () { signOut(); });
+        if (so) so.addEventListener('click', function () {
+            /* على جهاز مشترك: الملفات والرسومات المحفوظة محليًا تفضل للي يدخل بعدك */
+            var wipe = confirm('مسح ملفاتك ورسوماتك المحفوظة على الجهاز ده كمان؟\n\n' +
+                '• «موافق»: لو الجهاز مشترك (مكتب / جهاز عام) — المشاريع المحفوظة سحابيًا مش هتتأثر.\n' +
+                '• «إلغاء»: لو الجهاز شخصي وعايز شغلك يفضل موجود.');
+            signOut().then(function () {
+                if (wipe && typeof window.gisWipeLocalWork === 'function') {
+                    window.gisWipeLocalWork().then(function () { location.reload(); });
+                }
+            });
+        });
         var reload = root.querySelector('[data-act="reload"]');
         if (reload) reload.addEventListener('click', function () { projectsLoaded = false; ensureProjects(); });
         var as = root.querySelector('[data-f="autosync"]');

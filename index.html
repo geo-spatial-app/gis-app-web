@@ -35,8 +35,8 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="منصة جغرافية" />
     <meta name="application-name" content="منصة جغرافية" />
-    <meta name="description" content="منصة جغرافية متكاملة لإدارة شبكات المياه: طبقات خرائط، رفع ملفات، رسم، قياسات، تحليل مكاني، وتصدير Shapefile/KML/DXF." />
-    <meta name="keywords" content="GIS, نظم المعلومات الجغرافية, قطاع المياه, شبكات المياه, خرائط المياه, خزانات, محطات رفع, تحليل مكاني, Shapefile, KML, DXF, تصدير, water network, GIS app" />
+    <meta name="description" content="منصة جغرافية متكاملة: طبقات خرائط، رفع ملفات (Shapefile/KML/DXF)، رسم، قياسات، مناسيب X Y Z، تحليل مكاني، وتصدير بصيغ متعددة." />
+    <meta name="keywords" content="GIS, نظم المعلومات الجغرافية, خرائط, تحليل مكاني, Shapefile, KML, DXF, GeoJSON, مناسيب, صور جوية, web GIS, GIS app" />
     <meta name="author" content="أحمد محسوب" />
     <meta name="robots" content="index, follow" />
     <meta name="google-site-verification" content="sy2CZQJL3Yo10CgOrphD3suYf40Eu9qSfpPAU7M36-Q" />
@@ -46,13 +46,13 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="منصة جغرافية" />
     <meta property="og:title" content="منصة جغرافية — خرائط وأدوات تحليل مكاني" />
-    <meta property="og:description" content="منصة جغرافية متكاملة لإدارة شبكات المياه: طبقات خرائط، رفع ملفات، رسم، قياسات، تحليل مكاني، وتصدير Shapefile/KML/DXF." />
+    <meta property="og:description" content="منصة جغرافية متكاملة: طبقات خرائط، رفع ملفات (Shapefile/KML/DXF)، رسم، قياسات، مناسيب X Y Z، تحليل مكاني، وتصدير بصيغ متعددة." />
     <meta property="og:url" content="https://geo-spatial-app.github.io/gis-app-web/" />
     <meta property="og:image" content="https://geo-spatial-app.github.io/gis-app-web/icons/icon-512.png" />
     <meta property="og:locale" content="ar_AR" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="منصة جغرافية — خرائط وأدوات تحليل مكاني" />
-    <meta name="twitter:description" content="تطبيق ويب لشبكات المياه: طبقات، رفع ملفات، رسم، قياسات، تحليل مكاني، وتصدير." />
+    <meta name="twitter:description" content="منصة جغرافية على الويب: طبقات، رفع ملفات، رسم، قياسات، تحليل مكاني، وتصدير." />
     <meta name="twitter:image" content="https://geo-spatial-app.github.io/gis-app-web/icons/icon-512.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
@@ -1045,7 +1045,7 @@
             <ul class="gi-meta">
                 <li><i class="fas fa-toolbox"></i> <b>40+</b> أداة احترافية</li>
                 <li><i class="fas fa-file-arrow-up"></i> <b>Shapefile · KML · DXF</b></li>
-                <li><i class="fas fa-wifi"></i> <b>أوفلاين</b> بالكامل</li>
+                <li><i class="fas fa-wifi"></i> <b>أوفلاين</b> بعد أول فتح</li>
             </ul>
             <div class="gi-cta">
                 <button type="button" class="gi-btn primary" id="gisIntroStart"><i class="fas fa-right-to-bracket"></i> ابدأ الآن · تسجيل الدخول</button>
@@ -1061,7 +1061,7 @@
         </div>
 
         <div class="gi-foot">
-            <span>إعداد <b>أ / أحمد محسوب</b> · قطاع المياه</span>
+            <span>إعداد <b>أ / أحمد محسوب</b> · منصة جغرافية</span>
             <span>تطبيق ويب تقدمي (PWA)</span>
         </div>
     </div>
@@ -1586,7 +1586,7 @@
 <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://unpkg.com/shapefile@0.6.6/dist/shapefile.min.js"></script>
-<script src="https://unpkg.com/shpjs@latest/dist/shp.js"></script>
+<script src="https://unpkg.com/shpjs@6.2.0/dist/shp.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/togeojson/0.16.0/togeojson.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dxf-parser@1.1.2/dist/dxf-parser.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.15.0/proj4.js"></script>
@@ -1615,20 +1615,22 @@
     map.createPane('gisPointPane').style.zIndex = 606;
 
     const baseMaps = {
-        'Google Satellite (أوضح)': {
-            layer: L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 22, maxNativeZoom: 19, attribution: '© Google' }),
-            icon: 'fa-earth-asia',
-            color: '#2a9d8f'
-        },
-        'Google Hybrid': {
-            layer: L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 22, maxNativeZoom: 19, attribution: '© Google' }),
-            icon: 'fa-layer-group',
-            color: '#f4a261'
-        },
         'ESRI World Imagery (فائقة الدقة)': {
             layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: '© ESRI, Maxar, Earthstar Geographics' }),
             icon: 'fa-satellite',
             color: '#1a5a8a'
+        },
+        'ESRI Hybrid (صور + أسماء)': {
+            layer: (function () {
+                // صور Esri + طبقة أسماء الأماكن والحدود فوقها (بديل Google Hybrid)
+                const img = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: '© ESRI, Maxar, Earthstar Geographics' });
+                const labels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, zIndex: 5 });
+                img.on('add', function () { if (img._map && !img._map.hasLayer(labels)) labels.addTo(img._map); });
+                img.on('remove', function (e) { const m = e.target._mapToAdd || map; if (m && m.hasLayer(labels)) m.removeLayer(labels); });
+                return img;
+            })(),
+            icon: 'fa-layer-group',
+            color: '#f4a261'
         },
         'ESRI Satellite (عالية الدقة)': {
             layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 18, attribution: '© ESRI' }),
@@ -1664,7 +1666,7 @@
     // إتاحة خرائط الأساس لوحدات GIS المستقلة (مثل وحدة تصدير الصور الجوية)
     window.__gisBaseMaps = baseMaps;
 
-    let activeMap = 'Google Satellite (أوضح)';
+    let activeMap = 'ESRI World Imagery (فائقة الدقة)';
     let currentLayer = baseMaps[activeMap].layer;
     currentLayer.addTo(map);
 
@@ -2677,15 +2679,14 @@
     const KIND_TO_AR = { point: 'نقطة', line: 'خط', polygon: 'مضلع' };
 
     // ===== مخطط الأعمدة المضافة (Add Column) =====
-    // حقول شبكة المياه الافتراضية: النوع · القطر · الحالة · الملاحظات
-    const WATER_DEFAULT_COLUMNS = [
-        { name: 'النوع', type: 'select', options: ['أنبوب رئيسي', 'أنبوب فرعي', 'محبس', 'حنفية حريق', 'خزان', 'مضخة', 'عداد', 'منهل'], def: '' },
-        { name: 'القطر (مم)', type: 'number', options: [], def: '' },
+    // حقول الرسومات الافتراضية: النوع · الحالة · الملاحظات (عامة لأي بيانات)
+    const DEFAULT_COLUMNS = [
+        { name: 'النوع', type: 'text', options: [], def: '' },
         { name: 'الحالة', type: 'select', options: ['جديد', 'جيد', 'يحتاج صيانة', 'خارج الخدمة'], def: '' },
         { name: 'الملاحظات', type: 'text', options: [], def: '' }
     ];
-    function defaultWaterColumns() { return WATER_DEFAULT_COLUMNS.map(function (c) { return { name: c.name, type: c.type, options: (c.options || []).slice(), def: c.def }; }); }
-    let customColumns = defaultWaterColumns();
+    function defaultColumns() { return DEFAULT_COLUMNS.map(function (c) { return { name: c.name, type: c.type, options: (c.options || []).slice(), def: c.def }; }); }
+    let customColumns = defaultColumns();
     let fileColumns = {};
     let attrFieldFilter = { field: '', value: '' };
 
@@ -3484,13 +3485,8 @@
     let currentFileName = '';
     let uploadedFiles = [];
     let fileId = 0;
-    let locations = [
-        { id: 1, name: 'محطة الضخ الرئيسية', desc: 'بغداد - السعة 5000 م³', lat: 31.236, lng: 44.366, color:'#e63946' },
-        { id: 2, name: 'خزان المياه الغربي', desc: 'بغداد - السعة 10000 م³', lat: 31.215, lng: 44.390, color:'#e63946' },
-        { id: 3, name: 'محطة معالجة الصرف', desc: 'بغداد - طاقة 2000 م³', lat: 31.250, lng: 44.350, color:'#e63946' },
-        { id: 4, name: 'بئر مياه الشمال', desc: 'بغداد - عمق 120 م', lat: 31.200, lng: 44.400, color:'#e63946' }
-    ];
-    let locIdCounter = 5;
+    let locations = [];
+    let locIdCounter = 1;
     let locationMarkers = [];
 
     let layerStyles = {};
@@ -5526,12 +5522,12 @@
                 style: {
                     version: 8,
                     sources: {
-                        'google-sat': {
+                        'esri-sat': {
                             type: 'raster',
-                            tiles: ['https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}'],
+                            tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
                             tileSize: 256,
-                            maxzoom: 19,
-                            attribution: '© Google'
+                            maxzoom: 18,
+                            attribution: '© ESRI, Maxar, Earthstar Geographics'
                         },
                         'terrain-dem': {
                             type: 'raster-dem',
@@ -5541,7 +5537,7 @@
                             maxzoom: 15
                         }
                     },
-                    layers: [{ id: 'sat-layer', type: 'raster', source: 'google-sat' }],
+                    layers: [{ id: 'sat-layer', type: 'raster', source: 'esri-sat' }],
                     terrain: { source: 'terrain-dem', exaggeration: 1.7 },
                     sky: {
                         'sky-color': '#a9c6de',
@@ -5698,6 +5694,7 @@
     const IDB_DATA_KEY = 'waterGisAppData';
     var __autosaveTimer = null;
     function persistAppData() {
+        if (window.__gisWiping) return;
         var payload;
         try { payload = buildSavePayload(); } catch (e) { return; }
         try {
@@ -5708,7 +5705,16 @@
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(payload)); } catch (e2) {}
         }
     }
+    // مسح شغل المستخدم المحلي من الجهاز (يُستدعى عند تسجيل الخروج على جهاز مشترك)
+    window.gisWipeLocalWork = async function () {
+        window.__gisWiping = true;
+        clearTimeout(__autosaveTimer);
+        try { await idbDel(IDB_DATA_KEY); } catch (_) {}
+        try { await idbDel(FILE_HANDLE_KEY); } catch (_) {}
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+    };
     function scheduleAutosave() {
+        if (window.__gisWiping) return;
         clearTimeout(__autosaveTimer);
         __autosaveTimer = setTimeout(function () {
             persistAppData();

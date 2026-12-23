@@ -3,7 +3,7 @@
    تصدير الصور الجوية عالية الدقة من مصادر مفتوحة مع الإسناد الجغرافي
    ----------------------------------------------------------------
    • يعمل مع أي مصدر XYZ (Esri World Imagery، Sentinel-2 Cloudless،
-     Google Satellite، أو رابط مخصّص يحدّده المستخدم).
+     أو رابط مخصّص يحدّده المستخدم).
    • يرسم المستخدم مستطيلاً (AOI) على الخريطة ثم يُصدَّر داخل ZIP واحد:
        - imagery.png   : الصورة المدمجة (Mosaic)
        - imagery.pgw   : World File (إسناد)
@@ -247,7 +247,7 @@
                 '<div data-f="info" style="margin-top:12px;background:var(--card-bg,#1e293b);border:1px solid var(--card-brd,#334155);border-radius:10px;padding:10px;font-size:12px;line-height:1.9;color:var(--txt,#e2e8f0)">لم تُحدَّد منطقة بعد.</div>' +
                 '<div data-f="progress" style="margin-top:12px"></div>' +
                 '<div style="margin-top:10px;font-size:11px;color:var(--txt-dim,#94a3b8);line-height:1.7">' +
-                'ملاحظة: بعض المصادر (مثل Google) قد تمنع التصدير بسياسة CORS — استخدم Esri World Imagery أو Sentinel-2. الملف يُصدَّر بنظام إحداثيات Web Mercator (EPSG:3857) وهو مدعوم مباشرةً في QGIS/ArcGIS.' +
+                'ملاحظة: لكل مصدر صور شروط استخدام — حافظ على الإسناد (المصدر) مع الملف المصدَّر، وراجع شروط المصدر قبل النشر أو الاستخدام التجاري. الملف يُصدَّر بنظام إحداثيات Web Mercator (EPSG:3857) وهو مدعوم مباشرةً في QGIS/ArcGIS.' +
                 '</div>';
 
             var srcSel = root.querySelector('[data-f="src"]');

@@ -91,7 +91,7 @@
         }
         /* لوحة واحدة بس: فتح الطبقات يقفل اللوحة الجانبية */
         handle.addEventListener('click', function () {
-            setTimeout(function () { if (tocOpen()) { closeSidebar(); closeTable(); } sync(); }, 0);
+            setTimeout(function () { if (tocOpen()) { closeSidebar(); if (window.innerWidth <= 760) { closeTable(); } } sync(); }, 0);
         });
         var badge = document.getElementById('advTocBadge');
         if (badge) {
@@ -113,15 +113,16 @@
                 return;
             }
             closeToc();
-            closeTable();
+            if (window.innerWidth <= 760) { closeTable(); }
         }, true);
     }
 
     function sync() {
         var open = isOpen(), tab = activeTab(), tocOn = tocOpen(), tblOn = tableOpen();
-        document.body.classList.toggle('aol-panel-open', open || tocOn || tblOn);
+        document.body.classList.toggle('aol-panel-open', open || tocOn);
+        document.body.classList.toggle('aol-side-open', open || tocOn);
         document.body.classList.toggle('aol-table-open', tblOn);
-        var key = tblOn ? 'table' : (tocOn ? 'layers' : (open && tab ? tab : ''));
+        var key = (tocOn ? 'layers' : (open && tab ? tab : '')) + (tblOn ? '+table' : '');
         if (document.body.getAttribute('data-aol-tab') !== key) {
             document.body.setAttribute('data-aol-tab', key);
             refitSoon();
@@ -185,7 +186,7 @@
         b.setAttribute('data-aol-key', 'table');
         b.addEventListener('click', function () {
             document.body.classList.remove('aol-more');
-            if (!tableOpen()) { closeSidebar(); closeToc(); }
+            if (!tableOpen() && window.innerWidth <= 760) { closeSidebar(); closeToc(); }
             if (typeof window.gisToggleTable === 'function') { window.gisToggleTable(); }
             setTimeout(sync, 0);
         });
@@ -193,9 +194,9 @@
         var modal = document.getElementById('dataTableModal');
         if (modal) {
             new MutationObserver(function () {
-                if (tableOpen()) {
+                if (tableOpen() && window.innerWidth <= 760) {
                     if (isOpen()) { closeSidebar(); } closeToc();
-                    if (window.innerWidth <= 760 && window.GIS && GIS.closePanel) { try { GIS.closePanel(); } catch (e) {} }
+                    if (window.GIS && GIS.closePanel) { try { GIS.closePanel(); } catch (e) {} }
                 }
                 sync();
             }).observe(modal, { attributes: true, attributeFilter: ['class'] });
@@ -207,9 +208,9 @@
                 try { var w = parseInt(localStorage.getItem('gisAolTableW'), 10); if (w > 300) { document.body.style.setProperty('--aol-table', w + 'px'); } } catch (e) {}
                 r.addEventListener('pointerdown', function (e) {
                     e.preventDefault();
-                    var right = modal.getBoundingClientRect().right;
+                    var left = modal.getBoundingClientRect().left;
                     document.body.classList.add('aol-tbl-drag');
-                    function mv(ev) { var w = Math.max(340, Math.min(window.innerWidth - 120, right - ev.clientX)); document.body.style.setProperty('--aol-table', w + 'px'); }
+                    function mv(ev) { var w = Math.max(360, Math.min(window.innerWidth - 240, ev.clientX - left)); document.body.style.setProperty('--aol-table', w + 'px'); }
                     function up() {
                         document.body.classList.remove('aol-tbl-drag');
                         refitSoon();

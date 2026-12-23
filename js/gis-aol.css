@@ -603,7 +603,7 @@ body.aol [class*="toast"]:not(script) {
         top: calc(var(--app-top) + 10px) !important; left: 12px !important; right: 12px !important;
         transform: none !important; width: auto !important; z-index: 1500 !important;
     }
-    body.aol.aol-panel-open #geoSearchWrap { display: none !important; }
+    body.aol.aol-panel-open #geoSearchWrap, body.aol.aol-table-open #geoSearchWrap { display: none !important; }
     body.aol .geo-search { background: var(--ui-surface) !important; box-shadow: 0 1px 6px var(--ui-shadow) !important; }
 
     body.aol #sideDock {
@@ -767,18 +767,18 @@ body.aol #sideDock #aolTableBadge {
 body.aol #sideDock #aolTableBadge:empty { display: none; }
 
 body.aol #dataTableModal.modal-overlay {
-    top: var(--app-top) !important; bottom: 0 !important; right: var(--aol-bar) !important; left: auto !important;
-    width: var(--aol-table, 640px) !important; max-width: calc(100vw - var(--aol-bar) - 48px) !important; height: auto !important;
+    top: var(--app-top) !important; bottom: 0 !important; left: 0 !important; right: auto !important;
+    width: var(--aol-tbl-w) !important; max-width: none !important; height: auto !important;
     background: transparent !important; backdrop-filter: none !important; z-index: 1620 !important;
     align-items: stretch !important; justify-content: stretch !important;
 }
 body.aol #dataTableModal .bs-panel {
     width: 100% !important; max-width: none !important; height: 100% !important; max-height: none !important;
     border-radius: 0 !important; margin: 0 !important; padding: 0 14px 10px !important;
-    border-left: 1px solid var(--ui-border) !important; box-shadow: 6px 0 16px rgba(0, 0, 0, .08) !important;
+    border-right: 1px solid var(--ui-border) !important; box-shadow: -6px 0 16px rgba(0, 0, 0, .08) !important;
     animation: aolTblIn .2s ease !important;
 }
-@keyframes aolTblIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes aolTblIn { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
 body.aol #dataTableModal .bs-grip { display: none !important; }
 body.aol #dataTableModal .bs-head { padding: 12px 0 8px; flex-wrap: wrap; row-gap: 8px; }
 body.aol #dataTableModal .bs-head h3 { font-size: 15px; min-width: 0; flex: 1 1 160px; }
@@ -787,9 +787,9 @@ body.aol #dataTableModal .bs-tools { gap: 4px; flex-wrap: nowrap; }
 body.aol #dataTableModal .bs-tools .attr-btn { padding: 6px 9px !important; font-size: 12px !important; }
 body.aol #dataTableModal .bs-tools .attr-btn span { display: none; }
 body.aol #dataTableModal .dt-layer-tabs { padding: 0; margin: 0 -14px; padding: 0 10px; }
-/* مقبض لتغيير العرض (الطرف الشمال) */
+/* مقبض لتغيير العرض (الطرف اليمين، ناحية الخريطة) */
 body.aol #aolTblResize {
-    position: absolute; top: 0; bottom: 0; left: -4px; width: 8px; cursor: ew-resize; z-index: 2;
+    position: absolute; top: 0; bottom: 0; right: -4px; left: auto; width: 8px; cursor: ew-resize; z-index: 2;
 }
 body.aol #aolTblResize::after {
     content: ''; position: absolute; top: 50%; left: 2px; width: 4px; height: 44px; margin-top: -22px;
@@ -803,50 +803,41 @@ body.aol.aol-tbl-drag, body.aol.aol-tbl-drag * { cursor: ew-resize !important; u
         top: var(--app-top) !important; bottom: calc(var(--aol-dock-h) + var(--sab, 0px)) !important;
         left: 0 !important; right: 0 !important; width: 100% !important; max-width: none !important;
     }
-    body.aol #dataTableModal .bs-panel { border-left: 0 !important; box-shadow: none !important; padding: 0 10px 8px !important; }
+    body.aol #dataTableModal .bs-panel { border-right: 0 !important; box-shadow: none !important; padding: 0 10px 8px !important; }
     body.aol #aolTblResize { display: none; }
     body.aol #sideDock #aolTableBadge { top: 5px; }
 }
 /* اللوحة المفتوحة بتزق الخريطة بدل ما تغطيها: الخريطة بتصغر للمساحة الفاضية بس */
 @media (min-width: 761px) {
-    html body.aol.aol { --aol-open-w: 0px; }
-    html body.aol.aol.aol-panel-open { --aol-open-w: min(var(--aol-panel), calc(100vw - var(--aol-bar) - 320px)); }
-    html body.aol.aol.aol-table-open { --aol-open-w: min(max(var(--aol-table, 640px), 420px), calc(100vw - var(--aol-bar) - 48px)); }
+    /* يمين = لوحة التبويب (380) · شمال = الجدول — كل واحد بيزق الخريطة من ناحيته */
+    html body.aol.aol { --aol-open-r: 0px; --aol-open-l: 0px;
+        --aol-tbl-w: clamp(360px, var(--aol-table, 640px), calc(100vw - var(--aol-bar) - var(--aol-open-r) - 420px)); }
+    html body.aol.aol.aol-side-open { --aol-open-r: var(--aol-panel); }
+    html body.aol.aol.aol-table-open { --aol-open-l: var(--aol-tbl-w); }
     body.aol .map-wrapper {
-        margin-right: calc(var(--aol-bar) + var(--aol-open-w)) !important;
-        transition: margin-right .18s ease;
+        margin-right: calc(var(--aol-bar) + var(--aol-open-r)) !important;
+        margin-left: var(--aol-open-l) !important;
+        transition: margin .18s ease;
     }
     body.aol .leaflet-right { right: 0 !important; }
-    body.aol #gisCoordBar { left: calc((100vw - var(--aol-bar) - var(--aol-open-w)) / 2) !important; }
+    body.aol #gisCoordBar { left: calc(var(--aol-open-l) + (100vw - var(--aol-bar) - var(--aol-open-r) - var(--aol-open-l)) / 2) !important; }
+    body.aol .gis-mod-panel { left: calc(var(--aol-open-l) + 12px) !important; transition: left .18s ease; }
 }
 
 /* ======================================================================
    المقاسات المعتمدة لكل تبويب (كمبيوتر) — قيمة واحدة لكل لوحة
-   البيانات 360 · الطبقات 400 · الأدوات 360 · الرسم 360 · المواقع 360
-   الإحصائيات 420 · التصدير 400 · السحابة 360 · الإعدادات 380
-   الجدول 640 (قابل للسحب 420–90%) · لوحة الأداة 380
+   كل لوحات اليمين 380 (البيانات، الطبقات، الأدوات، الرسم، المواقع، الإحصائيات، التصدير، السحابة، الإعدادات)
+   الجدول على الشمال 640 (قابل للسحب) · لوحة الأداة 380
    رأس كل لوحة 52px · هامش داخلي 16px · زر/حقل 36px · خط المحتوى 13–14px
    ====================================================================== */
-html body.aol.aol { --aol-panel: 360px; --aol-tool: 380px; }
-html body.aol.aol[data-aol-tab="files"]     { --aol-panel: 360px; }
-html body.aol.aol[data-aol-tab="layers"]    { --aol-panel: 400px; }
-html body.aol.aol[data-aol-tab="tools"]     { --aol-panel: 360px; }
-html body.aol.aol[data-aol-tab="draw"]      { --aol-panel: 360px; }
-html body.aol.aol[data-aol-tab="locations"] { --aol-panel: 360px; }
-html body.aol.aol[data-aol-tab="dashboard"] { --aol-panel: 420px; }
-html body.aol.aol[data-aol-tab="export"]    { --aol-panel: 400px; }
-html body.aol.aol[data-aol-tab="cloud"]     { --aol-panel: 360px; }
-html body.aol.aol[data-aol-tab="settings"]  { --aol-panel: 380px; }
+html body.aol.aol { --aol-panel: 380px; --aol-tool: 380px; }
+/* كل لوحات اليمين نفس العرض بالظبط */
 
 @media (min-width: 761px) {
     body.aol .sidebar, body.aol .sidebar.cc-rail, body.aol #advToc {
-        width: min(var(--aol-panel), calc(100vw - var(--aol-bar) - 320px)) !important;
-        transition: width .18s ease, transform .22s ease, opacity .18s ease !important;
+        width: var(--aol-panel) !important;
     }
-    body.aol .gis-mod-panel {
-        width: min(var(--aol-tool), calc(100vw - var(--aol-bar) - var(--aol-panel) - 36px)) !important; min-width: 320px;
-    }
-    body.aol #dataTableModal.modal-overlay { min-width: 420px; }
+    body.aol .gis-mod-panel { width: var(--aol-tool) !important; min-width: 0; }
 
     /* رأس موحّد 52px لكل اللوحات */
     body.aol .sidebar .side-head,

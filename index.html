@@ -293,6 +293,7 @@
         .attr-row-del:hover { background:var(--ui-tint-err); }
         .attr-col-del { background:transparent; color:var(--ui-danger); border:none; cursor:pointer; font-size:10px; padding:1px 2px; border-radius:4px; opacity:.65; vertical-align:middle; }
         .attr-col-del:hover { opacity:1; background:var(--ui-surface-2); }
+        .dt-nofields { padding:10px 12px; margin:8px; border-radius:4px; background:var(--ui-tint-info, #e2f1fb); color:var(--ui-text-2); font-size:13px; }
         .dt-layer-tabs { display:flex; gap:2px; overflow-x:auto; padding:0 12px; border-bottom:1px solid var(--ui-border, #e0e0e0); scrollbar-width:thin; }
         .dt-layer-tabs:empty { display:none; }
         .dt-ltab { flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:7px 12px; border:none; border-bottom:2px solid transparent; background:transparent; color:var(--ui-text-2, #4a4a4a); font:inherit; font-size:12.5px; cursor:pointer; white-space:nowrap; max-width:260px; }
@@ -2691,11 +2692,9 @@
 
     // ===== مخطط الأعمدة المضافة (Add Column) =====
     // حقول الرسومات الافتراضية: النوع · الحالة · الملاحظات (عامة لأي بيانات)
-    const DEFAULT_COLUMNS = [
-        { name: 'النوع', type: 'text', options: [], def: '' },
-        { name: 'الحالة', type: 'select', options: ['جديد', 'جيد', 'يحتاج صيانة', 'خارج الخدمة'], def: '' },
-        { name: 'الملاحظات', type: 'text', options: [], def: '' }
-    ];
+    // مفيش حقول افتراضية: المستخدم بيضيف اللي هو عاوزه من «إضافة عمود»
+    const DEFAULT_COLUMNS = [];
+    const OLD_DEFAULT_NAMES = ['النوع', 'الحالة', 'الملاحظات'];
     function defaultColumns() { return DEFAULT_COLUMNS.map(function (c) { return { name: c.name, type: c.type, options: (c.options || []).slice(), def: c.def }; }); }
     let customColumns = defaultColumns();
     let fileColumns = {};
@@ -2710,7 +2709,7 @@
         return [];
     }
     // الجدول بيعرض كل حقول الطبقة (حقول الملف نفسه + أي حقل أضافته أداة) من غير تسجيل يدوي
-    const DERIVED_SKIP = /^(name|description|desc|_.*|style|styleurl|color|fillcolor|weight|opacity|fillopacity|stroke.*|fill.*|marker-.*|kind|visible)$/i;
+    const DERIVED_SKIP = /^(_.*|style|styleurl|color|fillcolor|weight|opacity|fillopacity|stroke.*|fill.*|marker-.*|kind|visible)$/i;
     function mergeDerivedColumns(reg, feats) {
         const out = (reg || []).slice();
         const have = new Set(out.map(c => String(c.name).toLowerCase()));
@@ -3023,8 +3022,8 @@
         if (fld && fval) list = list.filter(function (r) { return arNorm(rowFieldValue(r, fld)).includes(fval); });
         const sum = document.getElementById('dtSummary');
         if (sum) sum.textContent = filtering
-            ? `Filtered: ${list.length} of ${all.length} records`
-            : `${all.length} records — coordinates in UTM (WGS84 → UTM)`;
+            ? `نتيجة البحث: ${list.length} من ${all.length} سجل`
+            : `${all.length} سجل · ${cols.length} حقل`;
 
         if (!list.length) {
             wrap.innerHTML = `<div style="padding:20px;text-align:center;color:var(--ui-text-2);">No matching results</div>`;
@@ -3041,7 +3040,7 @@
                 : '';
             return `<th>${escapeHtml(c.name)}${del}</th>`;
         }).join('');
-        const head = `<tr><th>#</th><th>Type</th><th>Name</th>${dynHead}<th>Description</th><th>UTM Zone</th><th>Easting (E)</th><th>Northing (N)</th><th>Length (m)</th><th>Area (m²)</th>${editable ? '<th>Actions</th>' : ''}</tr>`;
+        const head = `<tr><th>#</th>${dynHead}${editable ? '<th>Actions</th>' : ''}</tr>`;
         let body = '';
         list.forEach((r, i) => {
             const u = featureUTM(r.geojson) || {};
@@ -3083,20 +3082,13 @@
                 : '';
             body += `<tr data-row="${i}">
                 <td class="dt-idx">${r.idx}</td>
-                <td><span class="attr-badge ${kindCls}">${escapeHtml(r.kindLabel || '—')}</span></td>
-                <td>${nameCell}</td>
                 ${dynCells}
-                <td>${descCell}</td>
-                <td><span class="attr-ro">${u.zone || ''}${u.hemisphere || ''}</span></td>
-                <td>${eCell}</td>
-                <td>${nCell}</td>
-                <td><span class="attr-ro">${len ? len.toFixed(2) : '—'}</span></td>
-                <td><span class="attr-ro">${area ? area.toFixed(2) : '—'}</span></td>
                 ${delCell}
             </tr>`;
         });
         window.__attrList = list;
         wrap.innerHTML = `<table><thead>${head}</thead><tbody>${body}</tbody></table>`;
+        if (!cols.length) wrap.insertAdjacentHTML('afterbegin', `<div class="dt-nofields"><i class="fas fa-circle-info"></i> الطبقة دي مفيهاش حقول — دوس <b>«إضافة عمود»</b> وضيف اللي انت عاوزه.</div>`);
 
         wrap.querySelectorAll('.attr-edit').forEach(inp => {
             inp.addEventListener('change', onAttrEdit);
@@ -6004,7 +5996,12 @@
     }
 
     function applyPayload(payload) {
-        if (Array.isArray(payload.customColumns)) customColumns = payload.customColumns;
+        if (Array.isArray(payload.customColumns)) {
+            // الحقول الافتراضية القديمة بتتشال لو مفيهاش ولا قيمة
+            const feats = (payload.customFeaturesData || []).map(cf => (cf && cf.geojson && cf.geojson.properties) || {});
+            customColumns = payload.customColumns.filter(c => !(OLD_DEFAULT_NAMES.includes(c.name) &&
+                !feats.some(p => p[c.name] != null && String(p[c.name]).trim() !== '')));
+        }
         if (payload.fileColumns && typeof payload.fileColumns === 'object') fileColumns = payload.fileColumns;
         if (Array.isArray(payload.locations)) {
             locations = payload.locations.map(l => ({...l, color:l.color || '#e63946'}));

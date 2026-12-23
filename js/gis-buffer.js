@@ -54,6 +54,10 @@
             r2.appendChild(dist); r2.appendChild(unit);
             distWrap.appendChild(r2);
 
+            var dissWrap = U.el('label', { style: 'display:flex;align-items:center;gap:6px;font-size:12px;margin-top:10px;cursor:pointer' });
+            var dissolve = U.el('input', { type: 'checkbox' }); dissolve.checked = true;
+            dissWrap.appendChild(dissolve); dissWrap.appendChild(document.createTextNode('دمج النطاقات في مضلع واحد (بدون دمج = نطاق لكل عنصر بحقوله)'));
+            distWrap.appendChild(dissWrap);
             var out = root.querySelector('[data-f="out"]');
 
             function run() {
@@ -70,59 +74,53 @@
                 feats.forEach(function (o) {
                     try {
                         var b = window.turf.buffer(o.f, meters, { units: 'meters', steps: 18 });
-                        if (b) { buffered.push(b); } else { failed++; }
+                        if (b) { b._src = o.f.properties || {}; buffered.push(b); } else { failed++; }
                     } catch (e) { failed++; }
                 });
                 if (!buffered.length) { ctx.notify('تعذّر إنشاء النطاق العازل', 'error'); return; }
 
-                var merged = buffered[0];
-                for (var i = 1; i < buffered.length; i++) {
-                    try { merged = window.turf.union(merged, buffered[i]) || merged; } catch (e) {}
-                }
-
-                var area = 0;
-                try { area = window.turf.area(merged); } catch (e) {}
-
-                var hits = [];
-                feats.forEach(function (o) {
-                    try {
-                        var g = o.f.geometry && o.f.geometry.type;
-                        var inside = (g === 'Point') ? window.turf.booleanPointInPolygon(o.f, merged)
-                            : window.turf.booleanIntersects(o.f, merged);
-                        if (inside) { hits.push(o.name); }
-                    } catch (e) {}
-                });
-
                 var dLabel = dist.value + ' ' + unit.options[unit.selectedIndex].text;
-                var desc = 'نطاق عازل ' + dLabel + ' حول ' + feats.length + ' عنصر — المساحة: ' + U.fmtArea(area);
-                var cf = U.addResultPolygon('نطاق عازل ' + dLabel, desc, merged, {
-                    color: '#f59e0b', fill: '#f59e0b', weight: 2.5, fillOpacity: 0.15
-                });
-
-                var listHtml = hits.length
-                    ? '<div style="max-height:180px;overflow:auto;margin-top:6px;border:1px solid var(--card-brd,#334155);border-radius:8px;">' +
-                        hits.map(function (n, idx) {
-                            return '<div style="padding:6px 9px;font-size:12px;border-bottom:1px solid rgba(148,163,184,.15)">' + (idx + 1) + '. ' + ctx.escapeHtml(n) + '</div>';
-                        }).join('') + '</div>'
-                    : '<div style="color:var(--txt-dim,#94a3b8);font-size:12px">No features inside the buffer.</div>';
-
-                out.innerHTML =
-                    '<div style="background:var(--card-bg,#1e293b);border:1px solid var(--card-brd,#334155);border-radius:10px;padding:10px;">' +
-                    '<div style="font-weight:800;margin-bottom:4px"><i class="fas fa-circle-check" style="color:#22c55e"></i> Buffer Created</div>' +
-                    '<div style="font-size:12px">Area: <b>' + ctx.escapeHtml(U.fmtArea(area)) + '</b></div>' +
-                    '<div style="font-size:12px">Intersecting features: <b>' + hits.length + '</b>' + (failed ? ' — failed: ' + failed : '') + '</div>' +
-                    listHtml +
-                    (cf ? '<button type="button" data-act="remove" style="' + U.btn2Style + ';margin-top:10px;width:100%;border-color:#ef4444;color:#fca5a5"><i class="fas fa-trash"></i> Delete Result</button>' : '') +
-                    '</div>';
-
-                if (cf) {
-                    out.querySelector('[data-act="remove"]').addEventListener('click', function () {
-                        U.removeCustomById(cf.id);
-                        out.innerHTML = '<div style="color:var(--txt-dim,#94a3b8);font-size:12px">Buffer deleted.</div>';
-                        ctx.notify('Buffer deleted', 'info');
+                var outFeats = [], area = 0, merged = null;
+                if (dissolve.checked) {
+                    merged = buffered[0];
+                    for (var i = 1; i < buffered.length; i++) {
+                        try { merged = window.turf.union(merged, buffered[i]) || merged; } catch (e) {}
+                    }
+                    try { area = window.turf.area(merged); } catch (e) {}
+                    outFeats.push({ type: 'Feature', geometry: merged.geometry,
+                        properties: { name: 'نطاق عازل ' + dLabel, BUF_DIST_M: U.round(meters, 2), SRC_COUNT: feats.length, AREA_M2: U.round(area, 2) } });
+                } else {
+                    buffered.forEach(function (b, k) {
+                        var a = 0; try { a = window.turf.area(b); } catch (e) {}
+                        area += a;
+                        outFeats.push({ type: 'Feature', geometry: b.geometry,
+                            properties: U.stamp(b._src || {}, { BUF_DIST_M: U.round(meters, 2), AREA_M2: U.round(a, 2) }) });
                     });
                 }
-                ctx.notify('Buffer created (' + hits.length + ' intersecting)', 'success');
+
+                var hitFeats = [];
+                if (merged) {
+                    feats.forEach(function (o) {
+                        try {
+                            var g = o.f.geometry && o.f.geometry.type;
+                            var inside = (g === 'Point') ? window.turf.booleanPointInPolygon(o.f, merged) : window.turf.booleanIntersects(o.f, merged);
+                            if (inside) { hitFeats.push(o.f); }
+                        } catch (e) {}
+                    });
+                }
+
+                if (merged) {
+                    outFeats[0].properties.HIT_COUNT = hitFeats.length;
+                    if (window.gisSetSelection) { window.gisSetSelection(hitFeats, 'داخل النطاق العازل'); }
+                }
+                var srcName = scopeSel.options[scopeSel.selectedIndex].text.replace(/\s*\(\d+\)$/, '');
+                var entry = U.addResultLayer('نطاق ' + dLabel + ' — ' + srcName, outFeats, { tool: 'buffer', color: '#f59e0b', fit: true });
+                U.resultCard(out, entry, [
+                    ['المسافة', dLabel],
+                    ['المساحة الكلية', U.fmtArea(area)],
+                    ['عناصر المصدر', String(feats.length)]
+                ].concat(merged ? [['عناصر داخل النطاق (اتحددت)', String(hitFeats.length)]] : []), { title: 'اتعمل النطاق العازل' + (failed ? ' (فشل ' + failed + ')' : '') });
+                ctx.notify('النطاق العازل اتضاف كطبقة في الجدول', 'success');
             }
 
             root.querySelector('[data-act="run"]').addEventListener('click', run);

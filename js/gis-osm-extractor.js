@@ -271,7 +271,7 @@
             var rect = null, poly = null, polyPts = [], markers = null;
             var drawing = false, dragStart = null;
             var drawGroup = L.featureGroup().addTo(map);
-            var resultLayer = null;
+            var resultLayer = null, osmEntry = null;
             var result = null;
 
             function bboxOf() {
@@ -400,7 +400,16 @@
                     result = fc;
                     setProgress('تم التنزيل', 100);
                     showResult(fc);
-                    addToMap(fc);
+                    if (U && U.addResultLayer) {
+                        removeFromMap();
+                        var lbl = presetSel.options[presetSel.selectedIndex] ? presetSel.options[presetSel.selectedIndex].text : 'بيانات';
+                        osmEntry = U.addResultLayer('OSM — ' + lbl, JSON.parse(JSON.stringify(fc)), { tool: 'osm', color: '#10b981' });
+                        var tb = document.createElement('button');
+                        tb.type = 'button'; tb.style.cssText = U.btnStyle + ';margin-top:8px';
+                        tb.innerHTML = '<i class="fas fa-table"></i> جدول البيانات (طبقة «' + esc(osmEntry ? osmEntry.name : '') + '»)';
+                        tb.addEventListener('click', function () { U.showTable(osmEntry); });
+                        resultBox.appendChild(tb);
+                    } else { addToMap(fc); }
                     if (ctx.notify) { ctx.notify('تم تنزيل ' + fc.features.length + ' عنصر من OSM', 'success'); }
                 } catch (e) {
                     hideProgress();
@@ -446,7 +455,8 @@
                 try { resultLayer.bringToFront(); } catch (e) {}
             }
             function removeFromMap() { if (resultLayer) { try { map.removeLayer(resultLayer); } catch (e) {} resultLayer = null; } }
-            function zoomToResult() { if (resultLayer && resultLayer.getBounds && resultLayer.getBounds().isValid()) { map.fitBounds(resultLayer.getBounds(), { padding: [40, 40], maxZoom: 18 }); } }
+            function entryLayer() { return osmEntry && window.__fileLayers ? window.__fileLayers[osmEntry.name] : null; }
+            function zoomToResult() { var rl = resultLayer || entryLayer(); if (rl && rl.getBounds && rl.getBounds().isValid()) { map.fitBounds(rl.getBounds(), { padding: [40, 40], maxZoom: 18 }); } }
 
             async function doExport(fmt) {
                 if (!result || !result.features || !result.features.length) { if (ctx.notify) { ctx.notify('نزّل البيانات أولًا', 'warn'); } return; }
@@ -471,7 +481,10 @@
             clearAoiBtn.addEventListener('click', function () { stopDraw(); clearRect(); clearPoly(); syncButtons(); updateAoiInfo(); });
             runBtn.addEventListener('click', run);
             zoomBtn.addEventListener('click', zoomToResult);
-            removeBtn.addEventListener('click', removeFromMap);
+            removeBtn.addEventListener('click', function () {
+                removeFromMap();
+                if (osmEntry && window.deleteUploadedFile && window.deleteUploadedFile(osmEntry.id)) { osmEntry = null; }
+            });
             Array.prototype.forEach.call(root.querySelectorAll('[data-fmt]'), function (b) {
                 b.addEventListener('click', function () { doExport(b.getAttribute('data-fmt')); });
             });

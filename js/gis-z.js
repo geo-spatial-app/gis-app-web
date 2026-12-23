@@ -469,11 +469,25 @@
                     });
                     var order = ['X', 'Y', 'Z', 'X_START', 'Y_START', 'Z_START', 'X_END', 'Y_END', 'Z_END', 'Z_MIN', 'Z_MAX', 'Z_MEAN', 'GRADE_PCT', 'LON', 'LAT', 'UTM_ZONE', 'Z_SRC'];
                     var fields = order.filter(function (k) { return names[k]; });
-                    if (sources.file || sources.selected) { registerColumns('file', fields); }
-                    if (sources.custom) { registerColumns('custom', fields); }
-                    refreshAfterWrite({ file: 1, custom: 1 });
                     btn.disabled = false;
                     out.innerHTML = '';
+                    var tFile = U.fileOfScope ? U.fileOfScope(scope) : null;
+                    if (U.fieldsWritten) {
+                        if (!tFile && scope === 'selected') {
+                            var fs = U.files().filter(function (fl) { return items.some(function (r) { return fl.data && fl.data.features.indexOf(r.f) >= 0; }); });
+                            fs.forEach(function (fl) { U.fieldsWritten(fl, fields, { open: false }); });
+                            tFile = fs[0] || null;
+                            if (tFile) { U.showTable(tFile); } else { U.fieldsWritten('custom', fields); }
+                        } else {
+                            U.fieldsWritten(tFile || scope, fields);
+                        }
+                    } else {
+                        if (sources.file || sources.selected) { registerColumns('file', fields); }
+                        if (sources.custom) { registerColumns('custom', fields); }
+                        refreshAfterWrite({ file: 1, custom: 1 });
+                    }
+                    var tb = U.el('button', { type: 'button', style: U.btnStyle + ';margin-top:8px' }, '<i class="fas fa-table"></i> ' + T('جدول البيانات', 'Attribute table'));
+                    tb.addEventListener('click', function () { U.showTable(tFile); });
                     var head = U.el('div', { style: 'color:#5eead4;font-weight:800' });
                     head.textContent = T('تمت الإضافة لـ ', 'Added to ') + n + T(' عنصر', ' features') + ' — UTM ' + zone + 'N';
                     var flds = U.el('div', { dir: 'ltr', style: 'text-align:left' });
@@ -481,6 +495,7 @@
                     out.appendChild(head); out.appendChild(flds);
                     if (fileZ) { out.appendChild(U.el('div', {}, T(fileZ + ' منسوب اتاخد من الملف نفسه', fileZ + ' elevations taken from the data itself'))); }
                     if (noZ) { out.appendChild(U.el('div', { style: 'color:#fbbf24' }, T(noZ + ' عنصر من غير منسوب (بيانات الارتفاع مش متاحة)', noZ + ' features without elevation (data unavailable)'))); }
+                    out.appendChild(tb);
                     ctx.notify(T('تمت إضافة الإحداثيات والمناسيب لـ ', 'Coordinates and elevations added to ') + n + T(' عنصر', ' features'), 'success');
                 });
             });

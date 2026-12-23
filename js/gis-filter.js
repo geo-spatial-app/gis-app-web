@@ -73,9 +73,9 @@
                 '<div data-f="out" style="margin-top:12px"></div>';
 
             var scopeSel = U.el('select', { style: U.selectStyle }, U.options([
-                { value: 'active', label: 'Active Layer / Selected Feature (User Drawings)', sel: true },
+                { value: 'file', label: 'Current File Layer', sel: true },
+                { value: 'active', label: 'Active Layer / Selected Feature (User Drawings)' },
                 { value: 'drawings', label: 'User Drawings Only' },
-                { value: 'file', label: 'Current File Layer' },
                 { value: 'all', label: 'All Layers' }
             ]));
             var scopeWrap = root.querySelector('[data-f="scope"]');
@@ -134,7 +134,8 @@
                     style: { color: '#22d3ee', weight: 4, opacity: 1, fillColor: '#22d3ee', fillOpacity: 0.22 },
                     pointToLayer: function (f, ll) { return ctx.L.circleMarker(ll, { radius: 9, color: '#22d3ee', weight: 3, fillColor: '#22d3ee', fillOpacity: 0.5 }); }
                 }).addTo(ctx.map);
-                window.__selectedFeatures = { type: 'FeatureCollection', features: matched.map(function (o) { return JSON.parse(JSON.stringify(o.f)); }) };
+                if (window.gisSetSelection) { window.gisSetSelection(matched.map(function (o) { return o.f; }), 'نتيجة الفلتر'); }
+                else { window.__selectedFeatures = { type: 'FeatureCollection', features: matched.map(function (o) { return o.f; }) }; }
                 try { var b = hlGroup.getBounds(); if (b && b.isValid()) ctx.map.fitBounds(b, { padding: [40, 40], maxZoom: 17 }); } catch (e) {}
 
                 var names = matched.slice(0, 60).map(function (o) {
@@ -147,17 +148,29 @@
                     '<div style="font-weight:800;margin-bottom:4px"><i class="fas fa-circle-check" style="color:#22c55e"></i> Filter Result</div>' +
                     '<div style="font-size:12.5px">Matched: <b>' + matched.length + '</b> of ' + feats.length + '</div>' +
                     (matched.length ? '<div style="margin-top:6px;max-height:200px;overflow:auto;border:1px solid var(--card-brd,#334155);border-radius:8px">' + names + '</div>' : '') +
-                    '<button type="button" data-act="unhl" style="' + U.btn2Style + ';margin-top:10px;width:100%"><i class="fas fa-eye-slash"></i> Clear Highlight</button>' +
+                    (matched.length ? '<div style="font-size:12px;margin-top:6px;color:var(--txt-dim,#64748b)">العناصر دي بقت «العناصر المحددة» — أي أداة تقدر تشتغل عليها.</div>' +
+                    '<button type="button" data-act="aslayer" style="' + U.btnStyle + ';margin-top:8px"><i class="fas fa-layer-group"></i> حفظ النتيجة كطبقة جديدة (بجدولها)</button>' : '') +
+                    '<button type="button" data-act="unhl" style="' + U.btn2Style + ';margin-top:8px;width:100%"><i class="fas fa-eye-slash"></i> Clear Highlight</button>' +
                     '</div>';
+                var asl = out.querySelector('[data-act="aslayer"]');
+                if (asl) {
+                    asl.addEventListener('click', function () {
+                        var src = scopeSel.options[scopeSel.selectedIndex].text.replace(/\s*\(\d+\)$/, '');
+                        var copy = matched.map(function (o) { return JSON.parse(JSON.stringify(o.f)); });
+                        var entry = U.addResultLayer('فلتر — ' + src, copy, { tool: 'filter', color: '#0891b2' });
+                        clearHl();
+                        U.resultCard(out, entry, [['عدد السجلات', String(copy.length)]], { title: 'اتحفظت نتيجة الفلتر كطبقة' });
+                    });
+                }
                 out.querySelector('[data-act="unhl"]').addEventListener('click', function () {
-                    clearHl(); window.__selectedFeatures = { type: 'FeatureCollection', features: [] };
+                    clearHl(); if (window.gisSetSelection) { window.gisSetSelection([], ''); } else { window.__selectedFeatures = { type: 'FeatureCollection', features: [] }; }
                     out.innerHTML = '<div style="color:var(--txt-dim,#94a3b8);font-size:12px">Highlight cleared.</div>';
                 });
                 ctx.notify('Found ' + matched.length + ' matching feature(s)', 'success');
             }
 
             addCondRow();
-            scopeSel.addEventListener('change', function () { });
+            scopeSel.addEventListener('change', function () { condsWrap.innerHTML = ''; if (currentFields().length) { addCondRow(); } });
             root.querySelector('[data-act="add"]').addEventListener('click', addCondRow);
             root.querySelector('[data-act="clear"]').addEventListener('click', function () { condsWrap.innerHTML = ''; addCondRow(); clearHl(); out.innerHTML = ''; });
             root.querySelector('[data-act="run"]').addEventListener('click', run);

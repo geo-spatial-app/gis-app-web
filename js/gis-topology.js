@@ -48,8 +48,8 @@
                 '<div data-f="out" style="margin-top:12px"></div>';
 
             var scopeSel = U.el('select', { style: U.selectStyle }, U.options([
-                { value: 'all', label: 'كل العناصر', sel: true },
-                { value: 'file', label: 'الملف الحالي' },
+                { value: 'file', label: 'الملف الحالي', sel: true },
+                { value: 'all', label: 'كل العناصر' },
                 { value: 'custom', label: 'العناصر المخصصة' }
             ]));
             var sw = root.querySelector('[data-f="scope"]');
@@ -124,7 +124,7 @@
                                 if (inter) {
                                     var ar = window.turf.area(inter);
                                     if (ar > 1) {
-                                        issues.overlap.push({ a: polys[a].name, b: polys[b].name, area: ar });
+                                        issues.overlap.push({ a: polys[a].name, b: polys[b].name, area: ar, fa: polys[a].f, fb: polys[b].f });
                                         var c = centroid(inter);
                                         if (c) { markPoint(c[1], c[0], '#22c55e'); }
                                     }
@@ -140,7 +140,7 @@
                             try {
                                 var pts = window.turf.lineIntersect(lines[m].f, lines[n].f);
                                 if (pts && pts.features && pts.features.length) {
-                                    issues.lineCross.push({ a: lines[m].name, b: lines[n].name, n: pts.features.length });
+                                    issues.lineCross.push({ a: lines[m].name, b: lines[n].name, n: pts.features.length, fa: lines[m].f, fb: lines[n].f });
                                     var p0 = pts.features[0].geometry.coordinates;
                                     markPoint(p0[1], p0[0], '#f97316');
                                 }
@@ -148,6 +148,26 @@
                         }
                     }
                 }
+
+                /* كتابة النتيجة كحقول على كل عنصر: TOPO_ERR (وصف) + TOPO_N (عدد) */
+                var errs = new Map();
+                function addErr(f, t) { if (!f) { return; } var a = errs.get(f); if (!a) { a = []; errs.set(f, a); } if (a.indexOf(t) < 0) { a.push(t); } }
+                issues.dupFeat.forEach(function (o) { if (!o._group) { addErr(o.f, 'مكرر'); } });
+                issues.dupVert.forEach(function (o) { addErr(o.f, 'رؤوس مكررة'); });
+                issues.selfInt.forEach(function (o) { addErr(o.f, 'تقاطع ذاتي'); });
+                issues.overlap.forEach(function (x) { addErr(x.fa, 'تراكب مع ' + x.b); addErr(x.fb, 'تراكب مع ' + x.a); });
+                issues.lineCross.forEach(function (x) { addErr(x.fa, 'يقطع ' + x.b); addErr(x.fb, 'يقطع ' + x.a); });
+                feats.forEach(function (o) {
+                    var p = o.f.properties = o.f.properties || {};
+                    var a = errs.get(o.f) || [];
+                    p.TOPO_N = a.length;
+                    p.TOPO_ERR = a.join('، ');
+                });
+                var bad = [];
+                errs.forEach(function (v, f) { bad.push(f); });
+                if (window.gisSetSelection) { window.gisSetSelection(bad, 'أخطاء التوبولوجي'); }
+                var tFile = U.fileOfScope(scopeSel.value);
+                U.fieldsWritten(tFile || scopeSel.value, ['TOPO_N', 'TOPO_ERR']);
 
                 var total = issues.dupFeat.filter(function (x) { return !x._group; }).length + issues.dupVert.length + issues.selfInt.length + issues.overlap.length + issues.lineCross.length;
 
@@ -173,10 +193,13 @@
                     section('تقاطع ذاتي', '#a855f7', issues.selfInt.length, selfRows) +
                     section('تراكب مضلعات', '#22c55e', issues.overlap.length, ovRows) +
                     section('تقاطع خطوط', '#f97316', issues.lineCross.length, lxRows) +
-                    '<button type="button" data-act="clear" style="' + U.btn2Style + ';width:100%;margin-top:6px"><i class="fas fa-eye-slash"></i> إزالة الإبراز</button>' +
+                    '<div style="font-size:12px;margin:6px 0">اتكتب <b dir="ltr">TOPO_N, TOPO_ERR</b> على كل عنصر — ' + bad.length + ' عنصر فيه أخطاء (اتحددوا). رتّب الجدول بـ TOPO_N.</div>' +
+                    '<div style="display:flex;gap:6px"><button type="button" data-act="table" style="' + U.btnStyle + ';flex:1;margin:0"><i class="fas fa-table"></i> جدول البيانات</button>' +
+                    '<button type="button" data-act="clear" style="' + U.btn2Style + ';flex:0 0 auto"><i class="fas fa-eye-slash"></i> إزالة الإبراز</button></div>' +
                     '</div>';
 
                 out.querySelector('[data-act="clear"]').addEventListener('click', function () { issueLayer.clearLayers(); });
+                out.querySelector('[data-act="table"]').addEventListener('click', function () { U.showTable(tFile); });
                 ctx.notify('انتهى الفحص: ' + total + ' مشكلة', total ? 'warn' : 'success');
             }
 

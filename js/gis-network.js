@@ -7,17 +7,10 @@
     if (!window.GIS) { return; }
     var U = window.GIS.util;
 
-    function addLineResult(name, desc, geojson, color) {
-        var L = window.L;
-        var saved = { stroke: drawStyle.stroke, weight: drawStyle.weight, opacity: drawStyle.opacity };
-        drawStyle.stroke = color; drawStyle.weight = 4; if ('opacity' in drawStyle) { drawStyle.opacity = 1; }
-        var layer = L.geoJSON(geojson, { pane: 'gisLinePane' });
-        try { addCustomFeature('خط', name, desc, layer, geojson); }
-        finally { drawStyle.stroke = saved.stroke; drawStyle.weight = saved.weight; if ('opacity' in drawStyle) { drawStyle.opacity = saved.opacity; } }
-        var arr = (typeof customFeaturesData !== 'undefined' ? customFeaturesData : null) || [];
-        var cf = arr[arr.length - 1];
-        if (cf) { cf.color = color; cf.fillColor = color; cf.moduleResult = true; try { applyCustomFeatureStyle(cf); updateTOC(); } catch (e) {} }
-        return cf;
+    function fastDist(a, b) {
+        var R = 6371008.8, toR = Math.PI / 180;
+        var dLat = (b[1] - a[1]) * toR, dLng = (b[0] - a[0]) * toR * Math.cos((a[1] + b[1]) / 2 * toR);
+        return R * Math.sqrt(dLat * dLat + dLng * dLng);
     }
 
     function linesOf(feature) {
@@ -48,12 +41,18 @@
             root.innerHTML =
                 U.field('نوع التحليل', '<select data-f="mode" style="' + U.selectStyle + '">' +
                     '<option value="trace">تتبّع الشبكة المتصلة</option>' +
-                    '<option value="nearest">أقرب جار (Nearest Neighbor)</option>' +
+                    '<option value="nearest">أقرب عنصر (Near) — حقول NEAR_* لكل عنصر</option>' +
                 '</select>') +
                 '<div data-f="scopeWrap">' + U.field('المصدر', '<select data-f="scope" style="' + U.selectStyle + '">' +
                     U.options([
-                        { value: 'all', label: 'كل العناصر', sel: true },
-                        { value: 'file', label: 'عناصر الملف الحالي' },
+                        { value: 'file', label: 'عناصر الملف الحالي', sel: true },
+                        { value: 'custom', label: 'العناصر المخصصة' },
+                        { value: 'all', label: 'كل العناصر' }
+                    ]) + '</select>') + '</div>' +
+                '<div data-f="nearWrap">' + U.field('أقرب عنصر من طبقة', '<select data-f="near" style="' + U.selectStyle + '">' +
+                    U.options([
+                        { value: 'same', label: 'نفس الطبقة', sel: true },
+                        { value: 'file', label: 'الملف الحالي' },
                         { value: 'custom', label: 'العناصر المخصصة' }
                     ]) + '</select>') + '</div>' +
                 '<div data-f="traceWrap">' + U.field('عنصر البدء (خطّي)', '<select data-f="start" style="' + U.selectStyle + '"></select>') + '</div>' +
@@ -63,6 +62,7 @@
             var modeSel = root.querySelector('[data-f="mode"]');
             var scopeSel = root.querySelector('[data-f="scope"]');
             var startSel = root.querySelector('[data-f="start"]');
+            var nearSel = root.querySelector('[data-f="near"]');
             var out = root.querySelector('[data-f="out"]');
 
             function lineScope() { return U.sourceFeatures(scopeSel.value).filter(function (o) { return U.geomType(o.f) === 'line'; }); }
@@ -77,6 +77,7 @@
             function sync() {
                 var isTrace = modeSel.value === 'trace';
                 root.querySelector('[data-f="traceWrap"]').style.display = isTrace ? '' : 'none';
+                root.querySelector('[data-f="nearWrap"]').style.display = isTrace ? 'none' : '';
                 if (isTrace) { refreshStart(); }
             }
             modeSel.addEventListener('change', sync);
@@ -115,80 +116,61 @@
                 }
 
                 var comp = Object.keys(visited).map(function (i) { return ls[Number(i)]; });
-                var fc = { type: 'FeatureCollection', features: comp.map(function (o) { return o.f; }) };
                 var totalLen = 0;
-                comp.forEach(function (o) { try { totalLen += window.turf.length(o.f, { units: 'meters' }); } catch (e) {} });
-                var desc = 'شبكة متصلة من ' + comp.length + ' خط — الطول الكلي: ' + U.fmtLen(totalLen);
-                var cf = addLineResult('شبكة متصلة (' + comp.length + ')', desc, fc, '#22d3ee');
-
-                out.innerHTML =
-                    '<div style="background:var(--card-bg,#1e293b);border:1px solid var(--card-brd,#334155);border-radius:10px;padding:10px;">' +
-                    '<div style="font-weight:800;margin-bottom:4px"><i class="fas fa-share-nodes" style="color:#22d3ee"></i> تتبّع الشبكة</div>' +
-                    '<div style="font-size:12px">عناصر متصلة: <b>' + comp.length + '</b> من ' + ls.length + '</div>' +
-                    '<div style="font-size:12px">الطول الكلي: <b>' + ctx.escapeHtml(U.fmtLen(totalLen)) + '</b></div>' +
-                    (cf ? '<button type="button" data-act="remove" style="' + U.btn2Style + ';margin-top:10px;width:100%;border-color:#ef4444;color:#fca5a5"><i class="fas fa-trash"></i> حذف النتيجة</button>' : '') +
-                    '</div>';
-                if (cf) {
-                    out.querySelector('[data-act="remove"]').addEventListener('click', function () {
-                        U.removeCustomById(cf.id);
-                        out.innerHTML = '<div style="color:var(--txt-dim,#94a3b8);font-size:12px">تم حذف النتيجة.</div>';
-                    });
-                }
-                ctx.notify('شبكة متصلة: ' + comp.length + ' عنصر', 'success');
+                var feats = comp.map(function (o, k) {
+                    var len = 0; try { len = window.turf.length(o.f, { units: 'meters' }); } catch (e) {}
+                    totalLen += len;
+                    return { type: 'Feature', geometry: o.f.geometry, properties: U.stamp(o.f.properties, { TRACE_ORDER: k + 1, LEN_M: U.round(len, 2) }) };
+                });
+                if (window.gisSetSelection) { window.gisSetSelection(comp.map(function (o) { return o.f; }), 'الشبكة المتصلة'); }
+                var startName = (ls[startIdx] && ls[startIdx].name) || 'خط';
+                var entry = U.addResultLayer('شبكة متصلة من ' + startName, feats, { tool: 'trace', color: '#0891b2' });
+                U.resultCard(out, entry, [
+                    ['عناصر متصلة', comp.length + ' من ' + ls.length],
+                    ['الطول الكلي', U.fmtLen(totalLen)]
+                ], { title: 'تتبّع الشبكة' });
+                ctx.notify('شبكة متصلة: ' + comp.length + ' عنصر في الجدول', 'success');
             }
 
             function nearest() {
                 var list = U.sourceFeatures(scopeSel.value).filter(function (o) { return o.f.geometry; });
-                if (list.length < 2) { ctx.notify('يلزم عنصران على الأقل', 'warn'); return; }
-                if (list.length > 500) { list = list.slice(0, 500); }
+                var same = nearSel.value === 'same';
+                var targets = same ? list : U.sourceFeatures(nearSel.value).filter(function (o) { return o.f.geometry; });
+                if (!list.length || targets.length < (same ? 2 : 1)) { ctx.notify(same ? 'يلزم عنصران على الأقل' : 'الطبقة الهدف فاضية', 'warn'); return; }
+                if (list.length * targets.length > 25e6) { ctx.notify('البيانات كبيرة جداً لهذا التحليل (قلّل المصدر أو حدّد عناصر)', 'warn'); return; }
                 var rp = list.map(function (o) { return repr(o.f); });
-                var best = null;
+                var tp = same ? rp : targets.map(function (o) { return repr(o.f); });
+                var sum = 0, n = 0, minD = Infinity;
                 for (var i = 0; i < list.length; i++) {
                     if (!rp[i]) { continue; }
-                    for (var j = i + 1; j < list.length; j++) {
-                        if (!rp[j]) { continue; }
-                        var d = 0;
-                        try { d = window.turf.distance(rp[i], rp[j], { units: 'meters' }); } catch (e) { continue; }
-                        if (!best || d < best.d) { best = { i: i, j: j, d: d }; }
+                    var best = -1, bd = Infinity;
+                    for (var j = 0; j < targets.length; j++) {
+                        if (!tp[j] || (same && j === i) || targets[j].f === list[i].f) { continue; }
+                        var d = fastDist(rp[i], tp[j]);
+                        if (d < bd) { bd = d; best = j; }
                     }
+                    var p = list[i].f.properties = list[i].f.properties || {};
+                    if (best < 0) { p.NEAR_DIST_M = null; p.NEAR_NAME = ''; continue; }
+                    p.NEAR_DIST_M = U.round(bd, 2);
+                    p.NEAR_NAME = targets[best].name || ((targets[best].f.properties || {}).name) || ('#' + (best + 1));
+                    sum += bd; n++; if (bd < minD) { minD = bd; }
                 }
-                if (!best) { ctx.notify('تعذّر حساب المسافات', 'warn'); return; }
-
-                var line = { type: 'Feature', properties: { distance_m: +best.d.toFixed(2) }, geometry: { type: 'LineString', coordinates: [rp[best.i], rp[best.j]] } };
-                var cf = addLineResult('أقرب جار', 'الزوج الأقرب: ' + U.fmtLen(best.d), line, '#f472b6');
-                var p1 = { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: rp[best.i] } };
-                var p2 = { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: rp[best.j] } };
-                try {
-                    var L = window.L;
-                    var pts = L.layerGroup([
-                        L.circleMarker([rp[best.i][1], rp[best.i][0]], { radius: 7, color: '#f472b6', fillColor: '#f472b6', fillOpacity: 1, pane: 'gisPointPane' }),
-                        L.circleMarker([rp[best.j][1], rp[best.j][0]], { radius: 7, color: '#f472b6', fillColor: '#f472b6', fillOpacity: 1, pane: 'gisPointPane' })
-                    ]).addTo(ctx.map);
-                    window._gisNearestPair = pts;
-                } catch (e) {}
-
-                out.innerHTML =
-                    '<div style="background:var(--card-bg,#1e293b);border:1px solid var(--card-brd,#334155);border-radius:10px;padding:10px;">' +
-                    '<div style="font-weight:800;margin-bottom:4px"><i class="fas fa-arrows-left-right-to-line" style="color:#f472b6"></i> أقرب جار</div>' +
-                    '<div style="font-size:12px">أقرب مسافة: <b>' + ctx.escapeHtml(U.fmtLen(best.d)) + '</b></div>' +
-                    '<div style="font-size:12px;color:var(--txt-dim,#94a3b8)">' + ctx.escapeHtml(list[best.i].name || '') + ' ↔ ' + ctx.escapeHtml(list[best.j].name || '') + '</div>' +
-                    '<button type="button" data-act="remove" style="' + U.btn2Style + ';margin-top:10px;width:100%;border-color:#ef4444;color:#fca5a5"><i class="fas fa-trash"></i> حذف النتيجة</button>' +
-                    '</div>';
-                out.querySelector('[data-act="remove"]').addEventListener('click', function () {
-                    if (cf) { U.removeCustomById(cf.id); }
-                    try { if (window._gisNearestPair) { ctx.map.removeLayer(window._gisNearestPair); window._gisNearestPair = null; } } catch (e) {}
-                    out.innerHTML = '<div style="color:var(--txt-dim,#94a3b8);font-size:12px">تم حذف النتيجة.</div>';
-                });
-                ctx.notify('أقرب مسافة: ' + U.fmtLen(best.d), 'success');
+                var tf = U.fileOfScope(scopeSel.value);
+                U.fieldsWritten(tf || scopeSel.value, ['NEAR_DIST_M', 'NEAR_NAME']);
+                U.resultCard(out, null, [
+                    ['عناصر اتحسبت', String(n)],
+                    ['أقل مسافة', isFinite(minD) ? U.fmtLen(minD) : '—'],
+                    ['متوسط المسافة', n ? U.fmtLen(sum / n) : '—']
+                ], { title: 'أقرب عنصر (Near)', fields: ['NEAR_DIST_M', 'NEAR_NAME'], target: tf ? tf.name : 'الرسومات', targetFile: tf });
+                ctx.notify('اتكتبت NEAR_DIST_M و NEAR_NAME في الجدول', 'success');
             }
 
             root.querySelector('[data-act="run"]').addEventListener('click', function () {
                 if (modeSel.value === 'trace') { trace(); } else { nearest(); }
             });
 
-            this._cleanup = function () { try { if (window._gisNearestPair) { ctx.map.removeLayer(window._gisNearestPair); window._gisNearestPair = null; } } catch (e) {} };
         },
 
-        destroy: function () { if (typeof this._cleanup === 'function') { try { this._cleanup(); } catch (e) {} } }
+        destroy: function () {}
     });
 })();

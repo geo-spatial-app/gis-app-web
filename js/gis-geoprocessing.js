@@ -8,27 +8,6 @@
     if (!window.GIS) { return; }
     var U = window.GIS.util;
 
-    function addResult(name, desc, geojson, color) {
-        var L = window.L;
-        var saved = { stroke: drawStyle.stroke, fill: drawStyle.fill, weight: drawStyle.weight, fillOpacity: drawStyle.fillOpacity };
-        drawStyle.stroke = color; drawStyle.fill = color; drawStyle.weight = 2.5; drawStyle.fillOpacity = 0.2;
-        var layer;
-        try {
-            if (window.turf && window.turf.area) { try { desc = desc + ' — المساحة: ' + U.fmtArea(window.turf.area(geojson)); } catch (e) {} }
-            layer = L.geoJSON(geojson, { pane: 'gisPolyPane' });
-            addCustomFeature('مضلع', name, desc, layer, geojson);
-        } finally {
-            drawStyle.stroke = saved.stroke; drawStyle.fill = saved.fill; drawStyle.weight = saved.weight; drawStyle.fillOpacity = saved.fillOpacity;
-        }
-        var arr = (typeof customFeaturesData !== 'undefined' ? customFeaturesData : null) || [];
-        var cf = arr[arr.length - 1];
-        if (cf) {
-            cf.color = color; cf.fillColor = color; cf.moduleResult = true;
-            try { applyCustomFeatureStyle(cf); updateTOC(); } catch (e) {}
-        }
-        return cf;
-    }
-
     function unionAll(features) {
         var acc = null;
         features.forEach(function (f) {
@@ -49,8 +28,8 @@
             if (!window.turf) { root.innerHTML = '<div style="color:#fca5a5">مكتبة Turf غير محمّلة.</div>'; return; }
 
             var scopeOpts = [
-                { value: 'all', label: 'كل المضلعات' },
                 { value: 'file', label: 'مضلعات الملف الحالي' },
+                { value: 'all', label: 'كل المضلعات' },
                 { value: 'custom', label: 'المضلعات المخصصة' },
                 { value: 'selected', label: 'العناصر المحدّدة' }
             ];
@@ -146,26 +125,22 @@
 
                 if (!results.length) { ctx.notify('لا توجد نتائج (قد لا تتقاطع الطبقتان)', 'warn'); return; }
 
-                var fc = { type: 'FeatureCollection', features: results };
                 var totalArea = 0;
-                results.forEach(function (r) { try { totalArea += window.turf.area(r); } catch (e) {} });
-                var desc = title + ' (' + results.length + ' قطعة) — المساحة: ' + U.fmtArea(totalArea);
-                var cf = addResult(title, desc, fc, color);
-
-                out.innerHTML =
-                    '<div style="background:var(--card-bg,#1e293b);border:1px solid var(--card-brd,#334155);border-radius:10px;padding:10px;">' +
-                    '<div style="font-weight:800;margin-bottom:4px"><i class="fas fa-circle-check" style="color:#22c55e"></i> ' + ctx.escapeHtml(title) + '</div>' +
-                    '<div style="font-size:12px">عدد القطع: <b>' + results.length + '</b></div>' +
-                    '<div style="font-size:12px">المساحة الكلية: <b>' + ctx.escapeHtml(U.fmtArea(totalArea)) + '</b></div>' +
-                    (cf ? '<button type="button" data-act="remove" style="' + U.btn2Style + ';margin-top:10px;width:100%;border-color:#ef4444;color:#fca5a5"><i class="fas fa-trash"></i> حذف النتيجة</button>' : '') +
-                    '</div>';
-                if (cf) {
-                    out.querySelector('[data-act="remove"]').addEventListener('click', function () {
-                        U.removeCustomById(cf.id);
-                        out.innerHTML = '<div style="color:var(--txt-dim,#94a3b8);font-size:12px">تم حذف النتيجة.</div>';
-                    });
-                }
-                ctx.notify(title + ' — ' + results.length + ' قطعة', 'success');
+                results.forEach(function (r, k) {
+                    var a = 0; try { a = window.turf.area(r); } catch (e) {}
+                    totalArea += a;
+                    r.properties = U.stamp(r.properties, { AREA_M2: U.round(a, 2) });
+                    if (!r.properties.name) { r.properties.name = title + ' ' + (k + 1); }
+                });
+                var aName = aSel.options[aSel.selectedIndex].text.replace(/\s*\(\d+\)$/, '');
+                var bName = bSel.options[bSel.selectedIndex].text.replace(/\s*\(\d+\)$/, '');
+                var layerName = title + ' — ' + aName + (op === 'dissolve' ? '' : ' × ' + bName);
+                var entry = U.addResultLayer(layerName, results, { tool: 'geoprocessing', color: color });
+                U.resultCard(out, entry, [
+                    ['عدد القطع', String(results.length)],
+                    ['المساحة الكلية', U.fmtArea(totalArea)]
+                ], { title: title });
+                ctx.notify(title + ' — ' + results.length + ' قطعة في الجدول', 'success');
             }
 
             root.querySelector('[data-act="run"]').addEventListener('click', run);

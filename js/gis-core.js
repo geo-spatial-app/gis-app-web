@@ -311,6 +311,7 @@
         PANEL.classList.add('open');
         if (typeof def.open === 'function') { safe(function () { def.open(PANEL_BODY, GIS.ctx); }, 'open:' + id); return; }
         safe(function () { def.mount(PANEL_BODY, GIS.ctx); }, 'mount:' + id);
+        safe(function () { if (GIS.util && GIS.util.upgradeSourceSelects) { GIS.util.upgradeSourceSelects(PANEL_BODY); } }, 'layers:' + id);
         GIS.emit('module:open', { id: id });
     }
 

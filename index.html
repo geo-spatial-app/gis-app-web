@@ -293,6 +293,14 @@
         .attr-row-del:hover { background:var(--ui-tint-err); }
         .attr-col-del { background:transparent; color:var(--ui-danger); border:none; cursor:pointer; font-size:10px; padding:1px 2px; border-radius:4px; opacity:.65; vertical-align:middle; }
         .attr-col-del:hover { opacity:1; background:var(--ui-surface-2); }
+        .dt-layer-tabs { display:flex; gap:2px; overflow-x:auto; padding:0 12px; border-bottom:1px solid var(--ui-border, #e0e0e0); scrollbar-width:thin; }
+        .dt-layer-tabs:empty { display:none; }
+        .dt-ltab { flex:0 0 auto; display:flex; align-items:center; gap:6px; padding:7px 12px; border:none; border-bottom:2px solid transparent; background:transparent; color:var(--ui-text-2, #4a4a4a); font:inherit; font-size:12.5px; cursor:pointer; white-space:nowrap; max-width:260px; }
+        .dt-ltab span.nm { overflow:hidden; text-overflow:ellipsis; }
+        .dt-ltab:hover { background:var(--ui-surface-2, #f3f3f3); }
+        .dt-ltab.on { color:var(--ui-accent, #007ac2); border-bottom-color:var(--ui-accent, #007ac2); font-weight:700; }
+        .dt-ltab .ct { font-size:11px; padding:0 6px; border-radius:9px; background:var(--ui-surface-2, #f0f0f0); color:var(--ui-text-2, #6a6a6a); font-weight:600; }
+        .dt-ltab .tool { font-size:10px; color:#fff; background:#007ac2; border-radius:3px; padding:0 5px; }
         .map-point-num { background:#0e8f8a; color:#fff; border:2px solid var(--ui-border); border-radius:50%; width:24px; height:24px; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:700; box-shadow:0 2px 6px var(--ui-shadow); font-family:inherit; }
         .coord-crosshair, .coord-crosshair #map { cursor:crosshair; }
         .measure-tooltip { background:#e8973a!important; color:white!important; border:none!important; font-weight:700; font-size:11px; box-shadow:0 2px 8px var(--ui-shadow); }
@@ -1546,6 +1554,7 @@
                 <button type="button" id="dtClose" class="attr-btn close" title="Close"><i class="fas fa-times"></i><span> Close</span></button>
             </div>
         </div>
+        <div class="dt-layer-tabs" id="dtLayerTabs" role="tablist"></div>
         <div class="bs-sub"><span id="dtSummary"></span><span id="dtSelection"></span></div>
         <div class="dt-filterbar">
             <input type="text" class="data-table-search" id="dtSearch" placeholder="Search attributes..." />
@@ -2693,9 +2702,33 @@
     let attrFieldFilter = { field: '', value: '' };
 
     function activeAttrColumns() {
-        if (attrSource.type === 'file') return fileColumns[attrSource.id] || [];
-        if (attrSource.type === 'custom') return customColumns;
+        if (attrSource.type === 'file') {
+            const file = uploadedFiles.find(f => f.id === attrSource.id);
+            return mergeDerivedColumns(fileColumns[attrSource.id] || [], file && file.data && file.data.features);
+        }
+        if (attrSource.type === 'custom') return mergeDerivedColumns(customColumns, customFeaturesData.map(cf => cf.geojson));
         return [];
+    }
+    // الجدول بيعرض كل حقول الطبقة (حقول الملف نفسه + أي حقل أضافته أداة) من غير تسجيل يدوي
+    const DERIVED_SKIP = /^(name|description|desc|_.*|style|styleurl|color|fillcolor|weight|opacity|fillopacity|stroke.*|fill.*|marker-.*|kind|visible)$/i;
+    function mergeDerivedColumns(reg, feats) {
+        const out = (reg || []).slice();
+        const have = new Set(out.map(c => String(c.name).toLowerCase()));
+        const keys = [], numeric = {};
+        (feats || []).slice(0, 2000).forEach(function (f) {
+            const p = f && f.properties;
+            if (!p) return;
+            Object.keys(p).forEach(function (k) {
+                if (DERIVED_SKIP.test(k)) return;
+                const v = p[k];
+                if (v !== null && typeof v === 'object') return;
+                const lk = k.toLowerCase();
+                if (!have.has(lk)) { have.add(lk); keys.push(k); numeric[k] = true; }
+                if (numeric[k] && v !== '' && v != null && !isFinite(Number(v))) numeric[k] = false;
+            });
+        });
+        keys.forEach(k => out.push({ name: k, type: numeric[k] ? 'number' : 'text', options: [], def: '', derived: true }));
+        return out;
     }
 
     function coerceColValue(type, val) {
@@ -2880,6 +2913,30 @@
     window.openAttrTable = function () { openAttrTableFor({ type: 'custom' }); };
     window.openDataTable = function (fileId) { openAttrTableFor({ type: 'file', id: fileId }); };
 
+    window.gisOpenTable = function (source) { try { openAttrTableFor(source); } catch (e) { console.error(e); } };
+    const TOOL_TAG = { buffer: 'عازل', geoprocessing: 'تحليل', voronoi: 'ثيسن', hull: 'مغلّف', trace: 'شبكة', filter: 'فلتر', osm: 'OSM' };
+    // تبويب لكل طبقة جوه الجدول نفسه: كل النتائج في مكان واحد
+    function renderLayerTabs() {
+        const host = document.getElementById('dtLayerTabs');
+        if (!host) return;
+        const tabs = uploadedFiles.map(f => ({ key: 'file:' + f.id, src: { type: 'file', id: f.id }, name: f.name,
+            count: (f.data && f.data.features ? f.data.features.length : 0), tool: f.tool || '' }));
+        if (customFeaturesData.length) tabs.push({ key: 'custom', src: { type: 'custom' }, name: 'الرسومات', count: customFeaturesData.length, tool: '' });
+        const cur = attrSource.type === 'file' ? 'file:' + attrSource.id : attrSource.type;
+        host.innerHTML = tabs.length > 1 || cur === 'custom' ? tabs.map(t =>
+            `<button type="button" class="dt-ltab${t.key === cur ? ' on' : ''}" data-k="${escapeHtml(t.key)}" title="${escapeHtml(t.name)}">` +
+            (t.tool ? `<span class="tool">${escapeHtml(TOOL_TAG[t.tool] || t.tool)}</span>` : '') +
+            `<span class="nm">${escapeHtml(t.name)}</span><span class="ct">${t.count}</span></button>`).join('') : '';
+        host.querySelectorAll('.dt-ltab').forEach(b => b.addEventListener('click', function () {
+            const t = tabs.find(x => x.key === this.dataset.k); if (t) openAttrTableFor(t.src);
+        }));
+        const on = host.querySelector('.dt-ltab.on'); if (on) try { on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) {}
+    }
+    window.gisRenderLayerTabs = renderLayerTabs;
+    window.gisRefreshTable = function () {
+        const m = document.getElementById('dataTableModal');
+        if (m && m.classList.contains('active')) { const s = document.getElementById('dtSearch'); try { refreshFieldFilterOptions(); } catch (_) {} renderAttrTable(s ? s.value : ''); }
+    };
     function openAttrTableFor(source) {
         attrSource = source || { type: 'custom' };
         attrSelected = null;
@@ -2899,6 +2956,7 @@
         restoreAttrDimming();
         const modal = document.getElementById('dataTableModal');
         modal.classList.remove('collapsed');
+        renderLayerTabs();
         renderAttrTable('');
         modal.classList.add('active');
     }
@@ -3483,6 +3541,18 @@
     //  عرض البيانات على الخريطة
     // ================================================================
     let geoLayer = null;
+    // كل ملف مرفوع ليه طبقة على الخريطة، وكلهم ظاهرين مع بعض. geoLayer = الطبقة النشطة (آخر ملف اتختار)
+    const fileLayers = {};
+    window.__fileLayers = fileLayers;
+    function removeFileLayer(name) {
+        const l = fileLayers[name];
+        if (l) { try { map.removeLayer(l); } catch (_) {} delete fileLayers[name]; }
+        if (geoLayer && l === geoLayer) geoLayer = null;
+    }
+    function clearAllFileLayers() {
+        Object.keys(fileLayers).forEach(removeFileLayer);
+        if (geoLayer) { try { map.removeLayer(geoLayer); } catch (_) {} geoLayer = null; }
+    }
     let currentData = null;
     let currentFileName = '';
     let uploadedFiles = [];
@@ -3810,8 +3880,49 @@
         return fc;
     }
 
-    function loadData(data, fileName) {
-        if (geoLayer) { map.removeLayer(geoLayer); geoLayer = null; }
+    // نتيجة أي أداة = طبقة حقيقية (تظهر في البيانات والطبقات والجدول والتصدير، وتدخل أي أداة بعدها)
+    window.gisAddLayer = function (name, fc, opts) {
+        opts = opts || {};
+        fc = normalizeFeatureCollection(fc && fc.type === 'FeatureCollection' ? fc : { type: 'FeatureCollection', features: fc || [] }, name);
+        let nm = String(name || 'نتيجة').trim() || 'نتيجة';
+        const base = nm; let k = 2;
+        while (uploadedFiles.some(f => f.name === nm)) nm = base + ' (' + (k++) + ')';
+        const entry = { id: ++fileId, name: nm, desc: opts.desc || '', data: fc, count: fc.features.length,
+                        time: new Date().toLocaleString(), tool: opts.tool || '' };
+        uploadedFiles.push(entry);
+        layerStyles[nm] = layerStyles[nm] || { color: opts.color || null, weight: 2.5, opacity: 1 };
+        loadData(fc, nm, { fit: opts.fit !== false });
+        renderFiles();
+        updateTOC();
+        try { scheduleAutosave(); } catch (_) {}
+        return entry;
+    };
+    // إعادة رسم ملف (بعد ما أداة كتبت فيه حقول) من غير ما يتغير الملف النشط
+    window.gisRerenderFile = function (fileOrId) {
+        const file = typeof fileOrId === 'object' ? fileOrId : uploadedFiles.find(f => f.id === fileOrId);
+        if (!file) return;
+        if (file.name === currentFileName) { loadData(file.data, file.name, { fit: false }); }
+        else if (fileLayers[file.name]) {
+            const keep = { data: currentData, name: currentFileName };
+            loadData(file.data, file.name, { fit: false });
+            if (keep.name && fileLayers[keep.name]) { currentData = keep.data; currentFileName = keep.name; geoLayer = fileLayers[keep.name]; }
+        }
+        renderFiles(); updateTOC();
+        try { scheduleAutosave(); } catch (_) {}
+    };
+    // تحديد واحد مشترك بين كل الأدوات (مراجع للعناصر الأصلية مش نسخ)
+    window.gisSetSelection = function (features, label) {
+        window.__selectedFeatures = { type: 'FeatureCollection', features: features || [], label: label || '' };
+        try { document.dispatchEvent(new CustomEvent('gis:selection', { detail: { count: (features || []).length, label: label || '' } })); } catch (_) {}
+    };
+    window.gisFileIdOf = function (name) { const f = uploadedFiles.find(x => x.name === name); return f ? f.id : null; };
+
+    function loadData(data, fileName, opts) {
+        opts = opts || {};
+        // الملف اللي كان نشط بيفضل ظاهر على الخريطة؛ بنعيد رسم الملف ده بس لو كان مرسوم قبل كده
+        if (geoLayer && !uploadedFiles.some(f => f.name === currentFileName)) { try { map.removeLayer(geoLayer); } catch (_) {} }
+        geoLayer = null;
+        removeFileLayer(fileName || 'طبقة');
         try { data = normalizeFeatureCollection(data, fileName); } catch (err) { alert('❌ ' + err.message); return; }
         currentData = data;
         currentFileName = fileName || 'طبقة';
@@ -3857,12 +3968,14 @@
             } catch (e) {}
         });
         geoLayer.addTo(map);
+        fileLayers[currentFileName] = geoLayer;
 
-        try {
+        if (opts.fit !== false) try {
             const b = geoLayer.getBounds();
             if (b.isValid()) map.fitBounds(b, { padding: [50, 50], maxZoom: 17, animate: true });
             else map.setView([21.543333, 39.172778], 13, { animate: true });
         } catch (_) {}
+        try { document.dispatchEvent(new CustomEvent('gis:data', { detail: { kind: 'file', name: currentFileName } })); } catch (_) {}
         document.getElementById('loader').style.display = 'none';
         applyStoredVisibility();
         updateTOC();
@@ -4498,15 +4611,17 @@
 
         // 1) إزالة من الذاكرة
         uploadedFiles = uploadedFiles.filter(f => f.id !== id);
+        if (file.name !== currentFileName) removeFileLayer(file.name);
         try { delete layerStyles[file.name]; } catch (_) {}
         try { clearVisOf('file', id); } catch (_) {}
 
         // 2) إزالة من الخريطة، وتحميل الملف التالي إن وُجد
         if (file.name === currentFileName) {
+            removeFileLayer(file.name);
             if (geoLayer) { map.removeLayer(geoLayer); geoLayer = null; }
             currentData = null; currentFileName = '';
-            const next = uploadedFiles[0];
-            if (next) loadData(next.data, next.name);
+            const next = uploadedFiles[uploadedFiles.length - 1];
+            if (next) loadData(next.data, next.name, { fit: false });
         }
 
         // 3) إزالة من التخزين الدائم (IndexedDB + ذاكرة localStorage إن وُجدت)
@@ -4530,6 +4645,15 @@
         renderFiles();
         updateFileCounters();
         updateTOC();
+        try {
+            const m = document.getElementById('dataTableModal');
+            if (m && m.classList.contains('active')) {
+                if (attrSource.type === 'file' && attrSource.id === id) {
+                    const nx = uploadedFiles[uploadedFiles.length - 1];
+                    if (nx) openAttrTableFor({ type: 'file', id: nx.id }); else m.classList.remove('active');
+                } else renderLayerTabs();
+            }
+        } catch (_) {}
         if (!opts.silent) showSaveStatus(`🗑️ تم حذف الملف "${file.name}"`);
         return true;
     };
@@ -4577,6 +4701,7 @@
                 currentData = null; currentFileName = '';
             }
             uploadedFiles = uploadedFiles.filter(f => f.id !== fileId);
+            removeFileLayer(file.name);
             delete layerStyles[file.name];
             clearVisOf('file', fileId);
             const next = uploadedFiles[0];
@@ -4836,10 +4961,12 @@
 
     // يطبّق حالة الإظهار المحفوظة على geoLayer الخاص بالملف المعروض حالياً
     function applyStoredVisibility() {
-        if (!geoLayer) return;
-        const f = uploadedFiles.find(x => x.name === currentFileName);
-        if (!f) return;
-        geoLayer.eachLayer(layer => {
+        uploadedFiles.forEach(f => applyVisibilityFor(f));
+    }
+    function applyVisibilityFor(f) {
+        const lyr = fileLayers[f.name];
+        if (!f || !lyr) return;
+        lyr.eachLayer(layer => {
             const feat = layer.feature || {};
             const gt = geomTypeOf(feat);
             const want = isLayerVis('file', f.id, gt);
@@ -4894,12 +5021,12 @@
         const file = uploadedFiles.find(f => f.id === fileId);
         if (!file) return;
         setVis('file', fileId, gtype, checked);
-        if (file.name !== currentFileName) {
-            // الملف ليس المعروض على الخريطة: إن شُغّل نعرضه الآن
+        if (!fileLayers[file.name]) {
+            // الملف لسه مش مرسوم: لو اتشغّل نرسمه
             if (checked) { loadData(file.data, file.name); }
             return;
         }
-        applyStoredVisibility();
+        applyVisibilityFor(file);
     };
 
     function updateTOC() {
@@ -5591,7 +5718,7 @@
         customItems.clearLayers();
         customFeaturesData = [];
         measurements = [];
-        if (geoLayer) { map.removeLayer(geoLayer); geoLayer = null; }
+        clearAllFileLayers();
         currentData = null;
         currentFileName = '';
         renderMeasureList();
@@ -5679,7 +5806,7 @@
             savedAt: new Date().toISOString(),
             locations: locations,
             locIdCounter: locIdCounter,
-            uploadedFiles: uploadedFiles.map(f => ({ id: f.id, name: f.name, desc: f.desc, data: f.data, count: f.count, time: f.time })),
+            uploadedFiles: uploadedFiles.map(f => ({ id: f.id, name: f.name, desc: f.desc, data: f.data, count: f.count, time: f.time, tool: f.tool || '' })),
             fileId: fileId,
             currentFileName: currentFileName,
             measurements: measurements.map(m => ({ id: m.id, type: m.type, label: m.label, geojson: m.layer.toGeoJSON() })),
@@ -5916,6 +6043,8 @@
         renderCustomFeatures();
 
         const toShow = uploadedFiles.find(f => f.name === payload.currentFileName) || uploadedFiles[0];
+        clearAllFileLayers();
+        uploadedFiles.forEach(f => { if (f !== toShow) loadData(f.data, f.name, { fit: false }); });
         if (toShow) loadData(toShow.data,toShow.name);
         else { currentData=null; currentFileName=''; }
         updateTOC();
@@ -5960,7 +6089,7 @@
             try { restored = await autoRestoreFromFile(); } catch (e) { console.error('خطأ في الاسترجاع من الملف', e); }
         }
         if (!restored) {
-            if (geoLayer) { map.removeLayer(geoLayer); geoLayer = null; }
+            clearAllFileLayers();
             currentData = null; currentFileName = '';
             layerStyles = {};
             uploadedFiles = [];

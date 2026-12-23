@@ -66,6 +66,11 @@
     }
 
     /* إرجاع عناصر النطاق المختار مع مصدرها واسمها */
+    function featName(f, fileName, i) {
+        var p = (f && f.properties) || {};
+        var v = p.name || p.NAME || p.Name || p.id || p.ID;
+        return (v != null && v !== '') ? String(v) : (fileName + ' #' + (i + 1));
+    }
     function sourceFeatures(scope) {
         var out = [];
         scope = scope || 'all';
@@ -82,11 +87,25 @@
             }
             return out;
         }
+        if (typeof scope === 'string' && scope.indexOf('file:') === 0) {
+            var fe = fileById(scope.slice(5));
+            if (fe && fe.data && Array.isArray(fe.data.features)) {
+                fe.data.features.forEach(function (f, i) { out.push({ f: f, source: 'file', name: featName(f, fe.name, i), fileId: fe.id }); });
+            }
+            return out;
+        }
+        if (scope === 'allfiles') {
+            files().forEach(function (fe) {
+                if (fe.visible === false) { return; }
+                ((fe.data && fe.data.features) || []).forEach(function (f, i) { out.push({ f: f, source: 'file', name: featName(f, fe.name, i), fileId: fe.id }); });
+            });
+            return out;
+        }
         if (scope === 'file' || scope === 'all') {
             var cd = (typeof currentData !== 'undefined' ? currentData : null);
             if (cd && Array.isArray(cd.features)) {
                 var nm = (typeof currentFileName !== 'undefined' && currentFileName) || 'الملف الحالي';
-                cd.features.forEach(function (f) { out.push({ f: f, source: 'file', name: nm }); });
+                cd.features.forEach(function (f, i) { out.push({ f: f, source: 'file', name: featName(f, nm, i) }); });
             }
         }
         if (scope === 'custom' || scope === 'all') {
@@ -101,6 +120,142 @@
         }
         return out;
     }
+
+    function files() { return (typeof uploadedFiles !== 'undefined' && Array.isArray(uploadedFiles)) ? uploadedFiles : []; }
+    function fileById(id) { var n = Number(id); return files().filter(function (f) { return f.id === n; })[0] || null; }
+    function activeFile() {
+        var nm = (typeof currentFileName !== 'undefined') ? currentFileName : null;
+        return files().filter(function (f) { return f.name === nm; })[0] || null;
+    }
+    function kindCounts(feats) {
+        var c = { point: 0, line: 0, polygon: 0 };
+        (feats || []).forEach(function (f) { var k = geomType(f); if (c[k] != null) { c[k]++; } });
+        return c;
+    }
+    // قائمة طبقات موحّدة لكل الأدوات: كل ملف باسمه + الرسومات + التحديد
+    function layerOptions(opts) {
+        opts = opts || {};
+        var out = [];
+        var af = activeFile();
+        files().forEach(function (f) {
+            var c = kindCounts(f.data && f.data.features);
+            if (opts.kind && !c[opts.kind]) { return; }
+            out.push({ value: 'file:' + f.id, label: f.name + ' (' + ((f.data && f.data.features) || []).length + ')', selected: af && af.id === f.id });
+        });
+        var dr = drawingsList();
+        if (!opts.noDrawings && dr.length) { out.push({ value: 'custom', label: 'الرسومات (' + dr.length + ')' }); }
+        var sel = window.__selectedFeatures;
+        if (!opts.noSelection && sel && sel.features && sel.features.length) { out.push({ value: 'selected', label: 'العناصر المحددة (' + sel.features.length + ')' }); }
+        if (opts.all) { out.push({ value: 'all', label: 'كل الطبقات' }); }
+        return out;
+    }
+    // ملف الهدف لكتابة الحقول (لو المصدر ملف)
+    function fileOfScope(scope) {
+        if (typeof scope === 'string' && scope.indexOf('file:') === 0) { return fileById(scope.slice(5)); }
+        if (scope === 'file') { return activeFile(); }
+        return null;
+    }
+    // ناتج الأداة = طبقة جديدة بجدولها، وتفتح في جدول البيانات
+    function addResultLayer(name, fcOrFeatures, opts) {
+        opts = opts || {};
+        if (typeof window.gisAddLayer !== 'function') { return null; }
+        var entry = window.gisAddLayer(name, fcOrFeatures, opts);
+        if (entry && opts.open !== false) { showTable(entry); }
+        try { document.dispatchEvent(new CustomEvent('gis:result', { detail: { fileId: entry && entry.id, name: entry && entry.name, tool: opts.tool || '' } })); } catch (e) {}
+        return entry;
+    }
+    // بعد ما أداة كتبت حقول على طبقة: إعادة رسم + فتح الجدول عليها
+    function fieldsWritten(target, fieldNames, opts) {
+        opts = opts || {};
+        var fe = (target && typeof target === 'object' && target.data) ? target : fileOfScope(target);
+        if (!fe && (target === 'all' || target === 'allfiles') && typeof window.gisRerenderFile === 'function') {
+            files().forEach(function (f) { window.gisRerenderFile(f); });
+            fe = activeFile();
+            if (fe && opts.open !== false) { showTable(fe); }
+            return;
+        }
+        if (fe) {
+            if (typeof window.gisRerenderFile === 'function') { window.gisRerenderFile(fe); }
+            if (opts.open !== false) { showTable(fe); }
+        } else {
+            try { if (typeof customFeaturesData !== 'undefined') { customFeaturesData.forEach(function (cf) { if (typeof bindCustomPopup === 'function') { bindCustomPopup(cf); } }); } } catch (e) {}
+            try { if (typeof scheduleAutosave === 'function') { scheduleAutosave(); } } catch (e) {}
+            if (opts.open !== false) { showTable(null); }
+        }
+        try { document.dispatchEvent(new CustomEvent('gis:result', { detail: { fileId: fe && fe.id, fields: fieldNames || [] } })); } catch (e) {}
+    }
+    function showTable(fileEntry) {
+        if (typeof window.gisOpenTable !== 'function') { return; }
+        if (fileEntry && fileEntry.id != null) { window.gisOpenTable({ type: 'file', id: fileEntry.id }); }
+        else { window.gisOpenTable({ type: 'custom' }); }
+    }
+    // يحوّل أي <select> فيه خيار "file" لقائمة كل الملفات بأسمائها
+    function upgradeSourceSelects(root) {
+        if (!root || !root.querySelectorAll) { return; }
+        root.querySelectorAll('select').forEach(function (sel) {
+            var fileOpt = sel.querySelector('option[value="file"]');
+            if (!fileOpt) { return; }
+            var keepVal = sel.value;
+            var af = activeFile();
+            var list = files();
+            list.slice().reverse().forEach(function (f) {
+                var o = document.createElement('option');
+                o.value = 'file:' + f.id;
+                o.textContent = f.name + ' (' + ((f.data && f.data.features) || []).length + ')';
+                fileOpt.parentNode.insertBefore(o, fileOpt.nextSibling);
+            });
+            fileOpt.remove();
+            if (keepVal === 'file') { sel.value = af ? 'file:' + af.id : (list[0] ? 'file:' + list[0].id : sel.options[0] && sel.options[0].value); }
+            if (!sel.querySelector('option[value="selected"]')) {
+                var s2 = window.__selectedFeatures;
+                if (s2 && s2.features && s2.features.length && sel.querySelector('option[value="custom"]')) {
+                    var o2 = document.createElement('option'); o2.value = 'selected';
+                    o2.textContent = 'العناصر المحددة (' + s2.features.length + ')';
+                    sel.appendChild(o2);
+                }
+            }
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    }
+
+    function escH(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    // بطاقة نتيجة موحّدة: اسم الطبقة الناتجة + أرقام قليلة + (الجدول / تكبير / حذف)
+    function resultCard(out, entry, lines, opts) {
+        opts = opts || {};
+        if (!out) { return; }
+        var rows = (lines || []).map(function (l) {
+            return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0"><span style="color:var(--txt-dim,#64748b)">' + escH(l[0]) + '</span><b>' + escH(l[1]) + '</b></div>';
+        }).join('');
+        var where = entry
+            ? '<div style="font-size:12px;margin:2px 0 6px">الناتج في طبقة <b>«' + escH(entry.name) + '»</b> — ' + ((entry.data && entry.data.features) || []).length + ' سجل</div>'
+            : (opts.fields && opts.fields.length
+                ? '<div style="font-size:12px;margin:2px 0 6px">اتكتبت الحقول: <b dir="ltr">' + escH(opts.fields.join(', ')) + '</b>' + (opts.target ? ' في «' + escH(opts.target) + '»' : '') + '</div>'
+                : '');
+        out.innerHTML =
+            '<div class="gis-result-card" style="background:var(--card-bg,#fff);border:1px solid var(--card-brd,#d1d5db);border-inline-start:3px solid #007ac2;border-radius:6px;padding:10px;">' +
+              '<div style="font-weight:700;margin-bottom:2px"><i class="fas fa-circle-check" style="color:#22c55e"></i> ' + escH(opts.title || 'تم') + '</div>' +
+              where + rows +
+              '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">' +
+                '<button type="button" data-rc="table" style="' + btnStyle + ';flex:1;margin:0"><i class="fas fa-table"></i> جدول البيانات</button>' +
+                (entry ? '<button type="button" data-rc="zoom" style="' + btn2Style + ';flex:0 0 auto;margin:0" title="تكبير"><i class="fas fa-magnifying-glass-plus"></i></button>' +
+                         '<button type="button" data-rc="del" style="' + btn2Style + ';flex:0 0 auto;margin:0;color:#dc2626" title="حذف الطبقة"><i class="fas fa-trash"></i></button>' : '') +
+              '</div>' + (opts.extraHtml || '') +
+            '</div>';
+        var tgt = entry || opts.targetFile || null;
+        out.querySelector('[data-rc="table"]').addEventListener('click', function () { showTable(tgt); });
+        if (entry) {
+            out.querySelector('[data-rc="zoom"]').addEventListener('click', function () {
+                try { var l = window.__fileLayers && window.__fileLayers[entry.name]; var bb = l && l.getBounds && l.getBounds(); var m = window.GIS && GIS.refs && GIS.refs.map; if (m && bb && bb.isValid()) { m.fitBounds(bb, { padding: [40, 40], maxZoom: 18 }); } } catch (e) {}
+            });
+            out.querySelector('[data-rc="del"]').addEventListener('click', function () {
+                if (typeof window.deleteUploadedFile === 'function' && window.deleteUploadedFile(entry.id)) {
+                    out.innerHTML = '<div style="color:var(--txt-dim,#64748b);font-size:12px">اتحذفت الطبقة.</div>';
+                }
+            });
+        }
+    }
+    function stamp(props, extra) { var p = Object.assign({}, props || {}); Object.keys(extra || {}).forEach(function (k) { p[k] = extra[k]; }); return p; }
+    function round(v, d) { var m = Math.pow(10, d == null ? 2 : d); return Math.round(v * m) / m; }
 
     function toFeatureCollection(features) {
         return { type: 'FeatureCollection', features: features || [] };
@@ -236,6 +391,18 @@
         fmtArea: fmtArea,
         fmtLen: fmtLen,
         addResultPolygon: addResultPolygon,
+        files: files,
+        fileById: fileById,
+        activeFile: activeFile,
+        fileOfScope: fileOfScope,
+        layerOptions: layerOptions,
+        addResultLayer: addResultLayer,
+        fieldsWritten: fieldsWritten,
+        showTable: showTable,
+        upgradeSourceSelects: upgradeSourceSelects,
+        resultCard: resultCard,
+        stamp: stamp,
+        round: round,
         removeCustomById: removeCustomById,
         refreshCustomLayer: refreshCustomLayer,
         field: field,

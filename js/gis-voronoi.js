@@ -7,19 +7,6 @@
     if (!window.GIS) { return; }
     var U = window.GIS.util;
 
-    function addPoly(name, desc, geojson, color) {
-        var L = window.L;
-        var saved = { stroke: drawStyle.stroke, fill: drawStyle.fill, weight: drawStyle.weight, fillOpacity: drawStyle.fillOpacity };
-        drawStyle.stroke = color; drawStyle.fill = color; drawStyle.weight = 2; drawStyle.fillOpacity = 0.16;
-        var layer = L.geoJSON(geojson, { pane: 'gisPolyPane' });
-        try { addCustomFeature('مضلع', name, desc, layer, geojson); }
-        finally { drawStyle.stroke = saved.stroke; drawStyle.fill = saved.fill; drawStyle.weight = saved.weight; drawStyle.fillOpacity = saved.fillOpacity; }
-        var arr = (typeof customFeaturesData !== 'undefined' ? customFeaturesData : null) || [];
-        var cf = arr[arr.length - 1];
-        if (cf) { cf.color = color; cf.fillColor = color; cf.moduleResult = true; try { applyCustomFeatureStyle(cf); updateTOC(); } catch (e) {} }
-        return cf;
-    }
-
     window.GIS.registerModule({
         id: 'voronoi',
         title: 'تغطية الخدمات (ثيسن)',
@@ -34,8 +21,8 @@
             root.innerHTML =
                 U.field('المصدر (نقاط)', '<select data-f="scope" style="' + U.selectStyle + '">' +
                     U.options([
-                        { value: 'all', label: 'كل النقاط', sel: true },
-                        { value: 'file', label: 'نقاط الملف الحالي' },
+                        { value: 'file', label: 'نقاط الملف الحالي', sel: true },
+                        { value: 'all', label: 'كل النقاط' },
                         { value: 'custom', label: 'النقاط المخصصة' },
                         { value: 'selected', label: 'العناصر المحدّدة' }
                     ]) + '</select>') +
@@ -84,9 +71,16 @@
                 try { cells = window.turf.voronoi(fc, { bbox: bboxOf(pts.map(function (o) { return o.f.geometry.coordinates; })) }); }
                 catch (e) { ctx.notify('فشل توليد ثيسن: ' + e.message, 'error'); return; }
                 if (!cells || !cells.features || !cells.features.length) { ctx.notify('تعذّر توليد الخلايا', 'warn'); return; }
-                var cf = addPoly('مضلعات ثيسن (' + cells.features.length + ')', 'تغطية خدمة من ' + pts.length + ' نقطة', cells, '#0ea5e9');
-                show(out, 'ثيسن', cells.features.length, cf);
-                ctx.notify('تم توليد ' + cells.features.length + ' خلية', 'success');
+                var feats = [], tot = 0;
+                cells.features.forEach(function (c, k) {
+                    if (!c || !c.geometry) { return; }
+                    var a = 0; try { a = window.turf.area(c); } catch (e) {}
+                    tot += a;
+                    feats.push({ type: 'Feature', geometry: c.geometry, properties: U.stamp(fc.features[k] && fc.features[k].properties, { AREA_M2: U.round(a, 2) }) });
+                });
+                var entry = U.addResultLayer('ثيسن — ' + srcName(), feats, { tool: 'voronoi', color: '#0ea5e9' });
+                U.resultCard(out, entry, [['عدد الخلايا', String(feats.length)], ['المساحة الكلية', U.fmtArea(tot)]], { title: 'مضلعات ثيسن (كل خلية بحقول نقطتها)' });
+                ctx.notify('تم توليد ' + feats.length + ' خلية في الجدول', 'success');
             }
 
             function runHull() {
@@ -97,26 +91,13 @@
                 catch (e) { ctx.notify('فشل المغلّف: ' + e.message, 'error'); return; }
                 if (!hull) { ctx.notify('تعذّر توليد المغلّف المحدّب', 'warn'); return; }
                 var area = 0; try { area = window.turf.area(hull); } catch (e) {}
-                var cf = addPoly('مغلّف محدّب', 'النطاق المحيط بـ ' + pts.length + ' نقطة — ' + U.fmtArea(area), hull, '#8b5cf6');
-                show(out, 'المغلّف المحدّب', 1, cf, area);
+                var entry = U.addResultLayer('مغلّف محدّب — ' + srcName(), [{ type: 'Feature', geometry: hull.geometry,
+                    properties: { name: 'مغلّف محدّب', PT_COUNT: pts.length, AREA_M2: U.round(area, 2) } }], { tool: 'hull', color: '#8b5cf6' });
+                U.resultCard(out, entry, [['عدد النقاط', String(pts.length)], ['المساحة', U.fmtArea(area)]], { title: 'المغلّف المحدّب' });
                 ctx.notify('تم توليد المغلّف المحدّب', 'success');
             }
 
-            function show(host, title, n, cf, area) {
-                host.innerHTML =
-                    '<div style="background:var(--card-bg,#1e293b);border:1px solid var(--card-brd,#334155);border-radius:10px;padding:10px;">' +
-                    '<div style="font-weight:800;margin-bottom:4px"><i class="fas fa-circle-check" style="color:#22c55e"></i> ' + ctx.escapeHtml(title) + '</div>' +
-                    '<div style="font-size:12px">عدد العناصر: <b>' + n + '</b></div>' +
-                    (area ? '<div style="font-size:12px">المساحة: <b>' + ctx.escapeHtml(U.fmtArea(area)) + '</b></div>' : '') +
-                    (cf ? '<button type="button" data-act="remove" style="' + U.btn2Style + ';margin-top:10px;width:100%;border-color:#ef4444;color:#fca5a5"><i class="fas fa-trash"></i> حذف النتيجة</button>' : '') +
-                    '</div>';
-                if (cf) {
-                    host.querySelector('[data-act="remove"]').addEventListener('click', function () {
-                        U.removeCustomById(cf.id);
-                        host.innerHTML = '<div style="color:var(--txt-dim,#94a3b8);font-size:12px">تم حذف النتيجة.</div>';
-                    });
-                }
-            }
+            function srcName() { return scopeSel.options[scopeSel.selectedIndex].text.replace(/\s*\(\d+\)$/, ''); }
 
             root.querySelector('[data-act="vor"]').addEventListener('click', runVoronoi);
             root.querySelector('[data-act="hull"]').addEventListener('click', runHull);

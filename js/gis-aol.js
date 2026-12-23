@@ -44,6 +44,16 @@
         if (typeof window.setSidePanel === 'function') { window.setSidePanel(false); }
         else if (sidebar) { sidebar.classList.add('collapsed'); }
     }
+    /* بعد ما الخريطة تصغر/تكبر: نخلي Leaflet يعيد حساب مقاسها ونحافظ على نفس المركز */
+    var refitT = null;
+    function refitSoon() {
+        clearTimeout(refitT);
+        var m = window.GIS && GIS.refs && GIS.refs.map;
+        var c = null; try { c = m && m.getCenter(); } catch (e) {}
+        refitT = setTimeout(function () {
+            try { if (m) { m.invalidateSize({ pan: false }); if (c) { m.setView(c, m.getZoom(), { animate: false }); } } } catch (e) {}
+        }, 220);
+    }
     function tableOpen() { return typeof window.gisTableIsOpen === 'function' && window.gisTableIsOpen(); }
     function closeTable() { if (tableOpen()) { var c = document.getElementById('dtClose'); if (c) { c.click(); } } }
     function closeToc() { try { if (window.AdvancedTOC && tocOpen()) { window.AdvancedTOC.close(); } } catch (e) {} }
@@ -111,7 +121,11 @@
         var open = isOpen(), tab = activeTab(), tocOn = tocOpen(), tblOn = tableOpen();
         document.body.classList.toggle('aol-panel-open', open || tocOn || tblOn);
         document.body.classList.toggle('aol-table-open', tblOn);
-        document.body.setAttribute('data-aol-tab', tblOn ? 'table' : (tocOn ? 'layers' : (open && tab ? tab : '')));
+        var key = tblOn ? 'table' : (tocOn ? 'layers' : (open && tab ? tab : ''));
+        if (document.body.getAttribute('data-aol-tab') !== key) {
+            document.body.setAttribute('data-aol-tab', key);
+            refitSoon();
+        }
         var tb = document.getElementById('aolTableBtn');
         if (tb) { tb.classList.toggle('on', tblOn); if (tblOn) { var bd = document.getElementById('aolTableBadge'); if (bd) { bd.textContent = ''; } } }
         Array.prototype.forEach.call(dock.querySelectorAll('button[data-side]'), function (b) {
@@ -198,6 +212,7 @@
                     function mv(ev) { var w = Math.max(340, Math.min(window.innerWidth - 120, right - ev.clientX)); document.body.style.setProperty('--aol-table', w + 'px'); }
                     function up() {
                         document.body.classList.remove('aol-tbl-drag');
+                        refitSoon();
                         window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
                         try { localStorage.setItem('gisAolTableW', String(Math.round(modal.getBoundingClientRect().width))); } catch (e) {}
                     }

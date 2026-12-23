@@ -807,8 +807,17 @@ body.aol.aol-tbl-drag, body.aol.aol-tbl-drag * { cursor: ew-resize !important; u
     body.aol #aolTblResize { display: none; }
     body.aol #sideDock #aolTableBadge { top: 5px; }
 }
+/* اللوحة المفتوحة بتزق الخريطة بدل ما تغطيها: الخريطة بتصغر للمساحة الفاضية بس */
 @media (min-width: 761px) {
-    body.aol.aol-table-open #gisCoordBar { left: calc((100vw - var(--aol-bar) - min(var(--aol-table, 640px), calc(100vw - var(--aol-bar) - 48px))) / 2) !important; }
+    html body.aol.aol { --aol-open-w: 0px; }
+    html body.aol.aol.aol-panel-open { --aol-open-w: min(var(--aol-panel), calc(100vw - var(--aol-bar) - 320px)); }
+    html body.aol.aol.aol-table-open { --aol-open-w: min(max(var(--aol-table, 640px), 420px), calc(100vw - var(--aol-bar) - 48px)); }
+    body.aol .map-wrapper {
+        margin-right: calc(var(--aol-bar) + var(--aol-open-w)) !important;
+        transition: margin-right .18s ease;
+    }
+    body.aol .leaflet-right { right: 0 !important; }
+    body.aol #gisCoordBar { left: calc((100vw - var(--aol-bar) - var(--aol-open-w)) / 2) !important; }
 }
 
 /* ======================================================================

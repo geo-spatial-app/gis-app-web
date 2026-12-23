@@ -1,0 +1,757 @@
+/* ==========================================================================
+   منصة جغرافية — واجهة بأسلوب ArcGIS Online
+   ----------------------------------------------------------------------------
+   • هيدر أبيض رفيع والبحث في نصه
+   • شريط أوامر واحد على اليمين بأيقونات وأسماء (بدل الشريطين المتكررين)
+   • اللوحة تفتح جنب الشريط مباشرة، وزر الطبقات بقى جزء من الشريط
+   • خط أوضح ومسافات منتظمة وألوان محايدة مع أزرق واحد للتمييز
+   • الموبايل: الشريط تحت، واللوحة فوقه بعرض الشاشة
+   يتفعّل بكلاس body.aol (js/gis-aol.js) ويتحمّل آخر ملف عشان يغلب القديم
+   ========================================================================== */
+
+/* ---------------- الألوان (فاتح) ---------------- */
+html[data-theme="light"] body.aol,
+body.aol.theme-light,
+body.aol {
+    --ui-bg: #f3f3f3;
+    --ui-surface: #ffffff;
+    --ui-surface-2: #f8f8f8;
+    --ui-surface-3: #f0f0f0;
+    --ui-border: #dfdfdf;
+    --ui-border-2: #cacaca;
+    --ui-text: #151515;
+    --ui-text-2: #4a4a4a;
+    --ui-text-3: #6a6a6a;
+    --ui-link: #007ac2;
+    --ui-ok: #007ac2;
+    --ui-warn: #b45f04;
+    --ui-danger: #d83020;
+    --ui-tint-info: #e2f1fb;
+    --ui-tint-ok: #e2f1fb;
+    --ui-tint-warn: #fff5e0;
+    --ui-tint-err: #fde9e7;
+    --ui-tint-accent: #e2f1fb;
+    --ui-shadow: rgba(0, 0, 0, .12);
+    --ui-glass: #ffffff;
+
+    --panel-bg: #ffffff;
+    --card-bg: #f8f8f8;
+    --card-brd: #dfdfdf;
+    --accent: #007ac2;
+    --accent-2: #00619b;
+    --txt: #151515;
+    --txt-dim: #6a6a6a;
+
+    --aol-brand: #007ac2;
+    --aol-brand-hover: #00619b;
+    --aol-brand-tint: #e2f1fb;
+    --aol-hdr: 56px;
+    --aol-bar: 72px;
+    --aol-panel: 380px;
+    --aol-radius: 4px;
+
+    --hdr: var(--aol-hdr);
+    --app-top: calc(var(--aol-hdr) + var(--sat, 0px));
+}
+
+/* ---------------- الألوان (داكن) ---------------- */
+html[data-theme="dark"] body.aol:not(.theme-light) {
+    --ui-bg: #1b1b1b;
+    --ui-surface: #2b2b2b;
+    --ui-surface-2: #323232;
+    --ui-surface-3: #3b3b3b;
+    --ui-border: #454545;
+    --ui-border-2: #555555;
+    --ui-text: #f3f3f3;
+    --ui-text-2: #cfcfcf;
+    --ui-text-3: #a3a3a3;
+    --ui-link: #2ea9f5;
+    --ui-ok: #2ea9f5;
+    --ui-warn: #f5c451;
+    --ui-danger: #fe583e;
+    --ui-tint-info: #1d3445;
+    --ui-tint-ok: #1d3445;
+    --ui-tint-warn: #3a3020;
+    --ui-tint-err: #3d2420;
+    --ui-tint-accent: #1d3445;
+    --ui-shadow: rgba(0, 0, 0, .45);
+    --ui-glass: #2b2b2b;
+
+    --panel-bg: #2b2b2b;
+    --card-bg: #323232;
+    --card-brd: #454545;
+    --accent: #2ea9f5;
+    --accent-2: #009af2;
+    --txt: #f3f3f3;
+    --txt-dim: #a3a3a3;
+
+    --aol-brand: #2ea9f5;
+    --aol-brand-hover: #5cbcf7;
+    --aol-brand-tint: #1d3445;
+}
+
+/* ---------------- الخط ---------------- */
+body.aol {
+    background: var(--ui-bg) !important;
+    color: var(--ui-text);
+    font-size: 14px;
+}
+body.aol,
+body.aol button,
+body.aol input,
+body.aol select,
+body.aol textarea,
+body.aol .leaflet-container,
+body.aol .leaflet-popup-content,
+body.aol *:not(i):not(.fa):not(.fas):not(.far):not(.fab):not([class^="fa-"]):not([class*=" fa-"]) {
+    font-family: "IBM Plex Sans Arabic", "Tajawal", system-ui, -apple-system, "Segoe UI", sans-serif !important;
+}
+
+/* ======================================================================
+   الهيدر
+   ====================================================================== */
+body.aol .header {
+    height: calc(var(--aol-hdr) + var(--sat, 0px)) !important;
+    min-height: 0 !important;
+    padding: var(--sat, 0px) 16px 0 12px !important;
+    background: var(--ui-surface) !important;
+    color: var(--ui-text) !important;
+    border-bottom: 1px solid var(--ui-border) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .06) !important;
+    z-index: 1700 !important;
+    overflow: visible !important;
+}
+body.aol .header::before,
+body.aol .header::after { display: none !important; }
+body.aol .header .logo { gap: 10px !important; }
+body.aol .header .logo .icon {
+    width: 34px !important; height: 34px !important;
+    box-shadow: none !important; border: 0 !important;
+}
+body.aol .header .logo .title {
+    font-size: 16px !important; font-weight: 700 !important;
+    color: var(--ui-text) !important; text-shadow: none !important; letter-spacing: 0 !important;
+}
+body.aol .header .logo .subtitle {
+    font-size: 12px !important; color: var(--ui-text-3) !important; opacity: 1 !important; text-shadow: none !important;
+}
+body.aol .header .status {
+    background: transparent !important; border: 0 !important; box-shadow: none !important;
+    color: var(--ui-text-3) !important; font-size: 12px !important; padding: 0 !important;
+    margin-inline-start: auto; margin-inline-end: 12px;
+}
+body.aol .header .status .dot { display: none !important; }
+body.aol .header .header-actions { gap: 6px !important; display: flex; align-items: center; }
+body.aol .header .theme-toggle,
+body.aol .header .menu-toggle {
+    width: 36px !important; height: 36px !important; border-radius: var(--aol-radius) !important;
+    background: transparent !important; color: var(--ui-text-2) !important;
+    border: 1px solid var(--ui-border) !important; box-shadow: none !important;
+}
+body.aol .header .theme-toggle:hover,
+body.aol .header .menu-toggle:hover { background: var(--ui-surface-3) !important; color: var(--ui-text) !important; }
+body.aol .header .menu-toggle { display: none !important; }
+
+/* زر تثبيت التطبيق: جوه الهيدر بدل ما يركب على الخريطة */
+body.aol .header #installAppBtn {
+    position: static !important; inset: auto !important; transform: none !important;
+    height: 36px !important; padding: 0 12px !important; margin: 0 !important;
+    border-radius: var(--aol-radius) !important; box-shadow: none !important; animation: none !important;
+    background: var(--aol-brand) !important; color: #fff !important; border: 0 !important;
+    font-size: 13px !important; font-weight: 600 !important; gap: 6px !important;
+}
+body.aol .header #installAppBtn:hover { background: var(--aol-brand-hover) !important; transform: none !important; }
+body.aol .header #installAppBtn::before,
+body.aol .header #installAppBtn::after { display: none !important; }
+body.aol .header #installAppBtn > *:not(i):not(span) { display: none !important; }
+body.aol .header #installAppBtn .ipa-live { display: none !important; }
+body.aol .header #installAppBtn .ipa-ico {
+    background: transparent !important; box-shadow: none !important; width: auto !important; height: auto !important;
+    border: 0 !important; padding: 0 !important; animation: none !important; color: #fff !important;
+}
+
+/* البحث في نص الهيدر */
+body.aol #geoSearchWrap {
+    position: fixed !important;
+    top: calc(var(--sat, 0px) + (var(--aol-hdr) - 38px) / 2) !important;
+    left: 50% !important; right: auto !important; transform: translateX(-50%) !important;
+    width: min(440px, 36vw) !important; z-index: 1750 !important; margin: 0 !important;
+}
+body.aol .geo-search {
+    height: 38px !important; border-radius: var(--aol-radius) !important;
+    background: var(--ui-surface-2) !important; border: 1px solid var(--ui-border) !important;
+    box-shadow: none !important; backdrop-filter: none !important;
+}
+body.aol .geo-search:focus-within { border-color: var(--aol-brand) !important; background: var(--ui-surface) !important; }
+body.aol .geo-search input { color: var(--ui-text) !important; font-size: 14px !important; }
+body.aol .geo-search button { color: var(--ui-text-2) !important; background: transparent !important; box-shadow: none !important; }
+body.aol .geo-suggest {
+    background: var(--ui-surface) !important; border: 1px solid var(--ui-border) !important;
+    border-radius: var(--aol-radius) !important; box-shadow: 0 6px 20px var(--ui-shadow) !important; backdrop-filter: none !important;
+}
+body.aol .geo-suggest-item { color: var(--ui-text) !important; }
+body.aol .geo-suggest-item:hover, body.aol .geo-suggest-item.active { background: var(--aol-brand-tint) !important; }
+
+/* ======================================================================
+   شريط الأوامر (واحد بس) — على يمين الشاشة
+   ====================================================================== */
+body.aol #sideDock {
+    position: fixed !important;
+    top: var(--app-top) !important; bottom: 0 !important; right: 0 !important; left: auto !important;
+    width: var(--aol-bar) !important; height: auto !important; max-height: none !important;
+    padding: 6px 0 calc(6px + var(--sab, 0px)) !important; margin: 0 !important;
+    display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important;
+    background: var(--ui-surface) !important; border: 0 !important; border-left: 1px solid var(--ui-border) !important;
+    border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important;
+    opacity: 1 !important; pointer-events: auto !important; transform: none !important;
+    z-index: 1650 !important; overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+}
+body.aol #sideDock::-webkit-scrollbar { display: none; }
+body.aol #sideDock > button,
+body.aol #sideDock > #advTocHandle {
+    position: relative !important; inset: auto !important; transform: none !important;
+    flex: 0 0 auto !important; width: 100% !important; height: 60px !important; min-height: 60px !important;
+    margin: 0 !important; padding: 0 4px !important; border-radius: 0 !important;
+    display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; gap: 5px !important;
+    background: transparent !important; color: var(--ui-text-2) !important;
+    border: 0 !important; border-left: 3px solid transparent !important; box-shadow: none !important; backdrop-filter: none !important;
+    opacity: 1 !important; cursor: pointer;
+}
+body.aol #sideDock > button i,
+body.aol #sideDock > #advTocHandle i { font-size: 18px !important; width: auto !important; height: auto !important; color: inherit !important; filter: none !important; }
+body.aol #sideDock > button svg { width: 18px !important; height: 18px !important; }
+body.aol #sideDock .aol-lbl {
+    display: block !important; position: static !important; visibility: visible !important; opacity: 1 !important;
+    font-size: 11px !important; line-height: 1.25 !important; font-weight: 500; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; color: inherit !important;
+    width: auto !important; height: auto !important; clip: auto !important; transform: none !important;
+}
+body.aol #sideDock > button:hover,
+body.aol #sideDock > #advTocHandle:hover { background: var(--ui-surface-3) !important; color: var(--ui-text) !important; }
+body.aol #sideDock > button.on,
+body.aol #sideDock > #advTocHandle.on {
+    background: var(--aol-brand-tint) !important; color: var(--aol-brand) !important;
+    border-left-color: var(--aol-brand) !important;
+}
+body.aol #sideDock > button.on .aol-lbl,
+body.aol #sideDock > #advTocHandle.on .aol-lbl { font-weight: 700; }
+body.aol #sideDock [data-side="expand"] { display: none !important; }
+body.aol #sideDock [data-aol-more] { display: none !important; order: 30; }
+body.aol #sideDock .cc-dock-solo-hide { display: flex !important; }
+body.aol #sideDock [data-cc-tip]::after,
+body.aol #sideDock [data-cc-tip]::before { display: none !important; }
+/* الترتيب: البيانات والطبقات أولاً، والإعدادات تحت */
+body.aol #sideDock [data-side="files"] { order: 1; }
+body.aol #sideDock #advTocHandle { order: 2; }
+body.aol #sideDock [data-side="tools"] { order: 3; }
+body.aol #sideDock [data-side="draw"] { order: 4; }
+body.aol #sideDock [data-side="locations"] { order: 5; }
+body.aol #sideDock [data-side="dashboard"] { order: 6; }
+body.aol #sideDock [data-side="export"] { order: 7; }
+body.aol #sideDock [data-side="cloud"] { order: 8; }
+body.aol #sideDock [data-side="settings"] { order: 20; margin-top: auto !important; border-top: 1px solid var(--ui-border) !important; }
+/* عدّاد الطبقات */
+body.aol #sideDock #advTocBadge {
+    position: absolute; top: 6px; left: auto; right: calc(50% - 22px); min-width: 16px; height: 16px; padding: 0 4px !important;
+    border-radius: 8px !important; background: var(--aol-brand) !important; color: #fff !important;
+    font-size: 10px !important; font-weight: 700 !important; line-height: 16px; text-align: center;
+}
+body.aol #sideDock #advTocBadge:empty,
+body.aol #sideDock #advTocBadge[data-zero="1"] { display: none; }
+
+/* ======================================================================
+   اللوحة الجانبية — جنب الشريط مباشرة
+   ====================================================================== */
+body.aol .sidebar,
+body.aol .sidebar.cc-rail {
+    position: fixed !important;
+    top: var(--app-top) !important; bottom: 0 !important;
+    right: var(--aol-bar) !important; left: auto !important;
+    width: var(--aol-panel) !important; min-width: 0 !important; max-width: calc(100vw - var(--aol-bar)) !important;
+    height: auto !important; max-height: none !important;
+    margin: 0 !important; padding: 0 !important;
+    border-radius: 0 !important; border: 0 !important; border-left: 1px solid var(--ui-border) !important;
+    background: var(--ui-surface) !important; color: var(--ui-text) !important;
+    box-shadow: 6px 0 16px rgba(0, 0, 0, .06) !important; backdrop-filter: none !important;
+    z-index: 1600 !important;
+    transform: none !important; opacity: 1 !important; pointer-events: auto !important;
+    transition: transform .22s ease, opacity .18s ease !important;
+}
+body.aol .sidebar.collapsed,
+body.aol .sidebar.cc-rail.collapsed {
+    transform: translateX(calc(100% + var(--aol-bar))) !important; opacity: 0 !important; pointer-events: none !important;
+}
+body.aol .sidebar .tabs { display: none !important; }
+body.aol .sidebar .gis-side-resize { display: none !important; }
+body.aol .sidebar .side-head {
+    display: flex !important; align-items: center !important; justify-content: space-between !important;
+    min-height: 52px !important; padding: 0 16px !important;
+    background: var(--ui-surface) !important; border-bottom: 1px solid var(--ui-border) !important;
+}
+body.aol .sidebar .side-head .sh-title {
+    font-size: 16px !important; font-weight: 700 !important; color: var(--ui-text) !important; gap: 10px !important;
+}
+body.aol .sidebar .side-head .sh-title i { color: var(--ui-text-3) !important; font-size: 15px !important; }
+body.aol .sidebar .side-head .sh-btn {
+    width: 32px !important; height: 32px !important; border-radius: var(--aol-radius) !important;
+    background: transparent !important; border: 0 !important; color: var(--ui-text-2) !important; box-shadow: none !important;
+}
+body.aol .sidebar .side-head .sh-btn:hover { background: var(--ui-surface-3) !important; color: var(--ui-text) !important; }
+body.aol .sidebar .content {
+    padding: 16px !important; background: var(--ui-surface) !important; overflow-y: auto !important;
+    scrollbar-width: thin; scrollbar-color: var(--ui-border-2) transparent;
+}
+body.aol .sidebar .content::-webkit-scrollbar { width: 8px; }
+body.aol .sidebar .content::-webkit-scrollbar-thumb { background: var(--ui-border-2); border-radius: 8px; border: 2px solid var(--ui-surface); }
+
+/* عناوين الأقسام */
+body.aol .sidebar .tab-header,
+body.aol .sidebar .cc-sec h5 {
+    margin: 4px 0 12px !important; padding: 0 0 8px !important; background: transparent !important;
+    border: 0 !important; border-bottom: 1px solid var(--ui-border) !important; box-shadow: none !important;
+}
+body.aol .sidebar .tab-header h4,
+body.aol .sidebar h4,
+body.aol .sidebar .cc-sec h5 {
+    font-size: 14px !important; font-weight: 700 !important; color: var(--ui-text) !important; letter-spacing: 0 !important;
+}
+body.aol .sidebar .tab-header h4 i,
+body.aol .sidebar h4 i,
+body.aol .sidebar .cc-sec h5 i { color: var(--ui-text-3) !important; }
+
+/* النصوص الصغيرة: نكبّرها شوية عشان تتقري */
+body.aol .sidebar .content p,
+body.aol .sidebar .content small,
+body.aol .sidebar .content label,
+body.aol .sidebar .content .hint,
+body.aol .sidebar .content .cc-hint { line-height: 1.7 !important; }
+body.aol .sidebar .content [style*="font-size:10px"],
+body.aol .sidebar .content [style*="font-size:10.5px"],
+body.aol .sidebar .content [style*="font-size:11px"],
+body.aol .sidebar .content [style*="font-size: 11px"] { font-size: 12px !important; }
+body.aol .sidebar .content [style*="font-size:11.5px"],
+body.aol .sidebar .content [style*="font-size:12px"],
+body.aol .sidebar .content [style*="font-size: 12px"] { font-size: 13px !important; }
+
+/* الكروت والصناديق */
+body.aol .sidebar .content .location-item,
+body.aol .sidebar .content .dash-card,
+body.aol .sidebar .content .cc-sec,
+body.aol .sidebar .content .set-sec,
+body.aol .sidebar .content .upload-area,
+body.aol .sidebar .content .draw-style,
+body.aol .sidebar .content .file-item,
+body.aol .sidebar .content .tool-card {
+    background: var(--ui-surface) !important; border: 1px solid var(--ui-border) !important;
+    border-radius: var(--aol-radius) !important; box-shadow: none !important; backdrop-filter: none !important;
+}
+body.aol .sidebar .content .location-item:hover,
+body.aol .sidebar .content .file-item:hover { border-color: var(--ui-border-2) !important; background: var(--ui-surface-2) !important; }
+body.aol .sidebar .content .upload-area { border-style: dashed !important; background: var(--ui-surface-2) !important; }
+body.aol .sidebar .content .upload-area:hover { border-color: var(--aol-brand) !important; background: var(--aol-brand-tint) !important; }
+
+/* ======================================================================
+   الأزرار والحقول (في كل مكان)
+   ====================================================================== */
+body.aol .sidebar button:not(.sh-btn):not(.switch):not([class*="advtoc"]),
+body.aol .gis-mod-panel button:not(.gis-mod-panel-close),
+body.aol .modal button,
+body.aol #advToc .advtoc-head button {
+    border-radius: var(--aol-radius) !important; box-shadow: none !important; text-shadow: none !important;
+    backdrop-filter: none !important; letter-spacing: 0 !important; transform: none !important;
+}
+/* الزر الأساسي: أزرق مصمت */
+body.aol .add-btn,
+body.aol .set-btn.primary,
+body.aol .btn-primary,
+body.aol .cc-btn.on,
+body.aol .gis-mod-panel [data-act="run"],
+body.aol .gis-mod-panel button[style*="linear-gradient"],
+body.aol .sidebar button[style*="linear-gradient"],
+body.aol .modal .modal-btn.primary,
+body.aol #confirmUploadBtn {
+    background: var(--aol-brand) !important; background-image: none !important;
+    color: #fff !important; border: 1px solid var(--aol-brand) !important;
+}
+body.aol .add-btn:hover,
+body.aol .gis-mod-panel [data-act="run"]:hover,
+body.aol #confirmUploadBtn:hover { background: var(--aol-brand-hover) !important; border-color: var(--aol-brand-hover) !important; }
+/* الأزرار الثانوية */
+body.aol .cc-btn:not(.on),
+body.aol .set-btn:not(.primary),
+body.aol .attr-btn,
+body.aol .draw-tool-btn,
+body.aol .coord-tool-btn,
+body.aol .tool-format-row button {
+    background: var(--ui-surface) !important; background-image: none !important;
+    color: var(--ui-text) !important; border: 1px solid var(--ui-border-2) !important;
+}
+body.aol .cc-btn:not(.on):hover,
+body.aol .set-btn:not(.primary):hover,
+body.aol .attr-btn:hover,
+body.aol .draw-tool-btn:hover,
+body.aol .coord-tool-btn:hover { background: var(--ui-surface-3) !important; border-color: var(--ui-text-3) !important; }
+body.aol .draw-tool-btn.active,
+body.aol .draw-tool-btn.on { background: var(--aol-brand-tint) !important; color: var(--aol-brand) !important; border-color: var(--aol-brand) !important; }
+
+body.aol .sidebar input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+body.aol .sidebar select,
+body.aol .sidebar textarea,
+body.aol .gis-mod-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+body.aol .gis-mod-panel select,
+body.aol .gis-mod-panel textarea,
+body.aol .modal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+body.aol .modal select,
+body.aol .modal textarea {
+    background: var(--ui-surface) !important; color: var(--ui-text) !important;
+    border: 1px solid var(--ui-border-2) !important; border-radius: var(--aol-radius) !important;
+    box-shadow: none !important; min-height: 36px; font-size: 14px !important;
+}
+body.aol .sidebar input:focus,
+body.aol .sidebar select:focus,
+body.aol .sidebar textarea:focus,
+body.aol .gis-mod-panel input:focus,
+body.aol .gis-mod-panel select:focus,
+body.aol .modal input:focus,
+body.aol .modal select:focus,
+body.aol .modal textarea:focus { border-color: var(--aol-brand) !important; outline: 2px solid var(--aol-brand-tint) !important; outline-offset: 0; }
+body.aol input[type="checkbox"],
+body.aol input[type="radio"],
+body.aol input[type="range"] { accent-color: var(--aol-brand) !important; }
+
+/* ======================================================================
+   لوحة الطبقات — نفس مكان اللوحة الجانبية
+   ====================================================================== */
+body.aol #advToc {
+    top: var(--app-top) !important; bottom: 0 !important; height: auto !important;
+    right: var(--aol-bar) !important; left: auto !important;
+    width: var(--aol-panel) !important; max-width: calc(100vw - var(--aol-bar)) !important;
+    background: var(--ui-surface) !important; color: var(--ui-text) !important;
+    border: 0 !important; border-left: 1px solid var(--ui-border) !important; border-radius: 0 !important;
+    box-shadow: 6px 0 16px rgba(0, 0, 0, .06) !important; backdrop-filter: none !important;
+    z-index: 1610 !important;
+    transform: translateX(calc(100% + var(--aol-bar))) !important; opacity: 0; pointer-events: none;
+    transition: transform .22s ease, opacity .18s ease !important;
+}
+body.aol #advToc.open { transform: none !important; opacity: 1; pointer-events: auto; }
+body.aol .advtoc-head {
+    min-height: 52px; padding: 0 16px !important; background: var(--ui-surface) !important;
+    border-bottom: 1px solid var(--ui-border) !important; color: var(--ui-text) !important;
+}
+body.aol .advtoc-title { font-size: 16px !important; font-weight: 700 !important; color: var(--ui-text) !important; }
+body.aol .advtoc-title i { color: var(--ui-text-3) !important; }
+body.aol .advtoc-x,
+body.aol .advtoc-head button {
+    background: transparent !important; border: 0 !important; color: var(--ui-text-2) !important; border-radius: var(--aol-radius) !important;
+}
+body.aol .advtoc-x:hover,
+body.aol .advtoc-head button:hover { background: var(--ui-surface-3) !important; color: var(--ui-text) !important; }
+body.aol .advtoc-search {
+    margin: 12px 16px 8px !important; background: var(--ui-surface-2) !important;
+    border: 1px solid var(--ui-border) !important; border-radius: var(--aol-radius) !important; backdrop-filter: none !important;
+}
+body.aol .advtoc-search input { color: var(--ui-text) !important; font-size: 14px !important; }
+body.aol .advtoc-body { padding: 4px 12px 16px !important; }
+body.aol .advtoc-body::-webkit-scrollbar-thumb { background: var(--ui-border-2) !important; }
+body.aol .advtoc-group-head {
+    background: transparent !important; border: 0 !important; border-bottom: 1px solid var(--ui-border) !important;
+    border-radius: 0 !important; color: var(--ui-text) !important; font-size: 13px !important; padding: 10px 6px !important;
+}
+body.aol .advtoc-group-head:hover { background: var(--ui-surface-2) !important; }
+body.aol .advtoc-group-head .g-btn {
+    background: transparent !important; border: 1px solid var(--ui-border) !important; color: var(--ui-text-2) !important; border-radius: var(--aol-radius) !important;
+}
+body.aol .advtoc-group-head .g-btn:hover { background: var(--ui-surface-3) !important; color: var(--ui-text) !important; }
+body.aol .advtoc-layer { border-radius: var(--aol-radius) !important; padding: 9px 8px !important; }
+body.aol .advtoc-layer:hover { background: var(--ui-surface-2) !important; box-shadow: inset -3px 0 0 var(--aol-brand) !important; }
+body.aol .advtoc-name { color: var(--ui-text) !important; font-size: 13.5px !important; }
+body.aol .advtoc-name small { color: var(--ui-text-3) !important; font-size: 11.5px !important; }
+body.aol .advtoc-check { accent-color: var(--aol-brand) !important; }
+body.aol .advtoc-swatch { border-color: rgba(0, 0, 0, .15) !important; box-shadow: none !important; }
+body.aol .advtoc-menu-btn:hover { background: var(--ui-surface-3) !important; color: var(--ui-text) !important; }
+body.aol .advtoc-grip:hover { color: var(--ui-text) !important; }
+body.aol .advtoc-op { background: var(--ui-border) !important; }
+body.aol .advtoc-op::-webkit-slider-thumb { background: var(--aol-brand) !important; box-shadow: 0 0 0 3px var(--aol-brand-tint) !important; }
+body.aol .advtoc-layer.drop-above { box-shadow: inset 0 2px 0 0 var(--aol-brand) !important; }
+body.aol .advtoc-layer.drop-below { box-shadow: inset 0 -2px 0 0 var(--aol-brand) !important; }
+body.aol .advtoc-layer.dragging { background: var(--aol-brand-tint) !important; }
+body.aol .advtoc-foot { border-top: 1px solid var(--ui-border) !important; color: var(--ui-text-3) !important; }
+body.aol .advtoc-menu {
+    background: var(--ui-surface) !important; border: 1px solid var(--ui-border) !important;
+    border-radius: var(--aol-radius) !important; box-shadow: 0 8px 24px var(--ui-shadow) !important; backdrop-filter: none !important;
+}
+body.aol .advtoc-menu button { color: var(--ui-text) !important; font-size: 13.5px !important; border-radius: 0 !important; }
+body.aol .advtoc-menu button:hover { background: var(--aol-brand-tint) !important; color: var(--ui-text) !important; }
+body.aol .advtoc-menu button i { color: var(--ui-text-3) !important; }
+body.aol .advtoc-menu button.danger,
+body.aol .advtoc-menu button.danger i { color: var(--ui-danger) !important; }
+body.aol .advtoc-menu .sep { background: var(--ui-border) !important; }
+
+/* ======================================================================
+   لوحات الأدوات (GIS.openModule) — كارت ثابت على شمال الخريطة
+   ====================================================================== */
+body.aol .gis-mod-panel {
+    top: calc(var(--app-top) + 12px) !important; left: 12px !important; right: auto !important; transform: none !important;
+    width: min(400px, calc(100vw - var(--aol-bar) - var(--aol-panel) - 36px)) !important; min-width: 320px;
+    max-height: calc(var(--vh, 100vh) - var(--app-top) - 24px) !important;
+    background: var(--ui-surface) !important; color: var(--ui-text) !important;
+    border: 1px solid var(--ui-border) !important; border-radius: var(--aol-radius) !important;
+    box-shadow: 0 8px 28px var(--ui-shadow) !important; backdrop-filter: none !important;
+    z-index: 1620 !important;
+}
+body.aol .gis-mod-panel-head {
+    min-height: 50px; padding: 0 14px !important; background: var(--ui-surface) !important;
+    border-bottom: 1px solid var(--ui-border) !important;
+}
+body.aol .gis-mod-panel-title { font-size: 15px !important; font-weight: 700 !important; color: var(--ui-text) !important; }
+body.aol .gis-mod-panel-title i { color: var(--aol-brand) !important; }
+body.aol .gis-mod-panel-close {
+    background: transparent !important; border: 0 !important; color: var(--ui-text-2) !important;
+    width: 32px; height: 32px; border-radius: var(--aol-radius) !important;
+}
+body.aol .gis-mod-panel-close:hover { background: var(--ui-surface-3) !important; color: var(--ui-text) !important; }
+body.aol .gis-mod-panel-body { padding: 16px !important; font-size: 14px !important; }
+body.aol .gis-mod-panel-body label { color: var(--ui-text-2) !important; font-size: 13px !important; }
+
+/* قائمة الأدوات جوه تبويب «الأدوات» */
+body.aol .gis-mod-acc-wrap { gap: 8px !important; }
+body.aol .gis-mod-acc,
+body.aol [class*="gis-mod-acc-item"],
+body.aol .gis-mod-acc-head {
+    background: var(--ui-surface) !important; border-color: var(--ui-border) !important;
+    border-radius: var(--aol-radius) !important; box-shadow: none !important;
+}
+body.aol .gis-mod-acc-ic,
+body.aol .gis-mod-ico {
+    background: var(--aol-brand-tint) !important; color: var(--aol-brand) !important;
+    border: 0 !important; box-shadow: none !important; border-radius: var(--aol-radius) !important;
+}
+body.aol .gis-mod-acc-label,
+body.aol .gis-mod-name { color: var(--ui-text) !important; font-size: 14px !important; font-weight: 600 !important; }
+body.aol .gis-mod-desc { color: var(--ui-text-3) !important; font-size: 12.5px !important; font-weight: 400 !important; line-height: 1.6 !important; }
+body.aol .gis-mod-acc-count {
+    background: var(--ui-surface-3) !important; color: var(--ui-text-2) !important; border: 0 !important;
+}
+
+/* ======================================================================
+   النوافذ (رفع ملف وغيره)
+   ====================================================================== */
+body.aol .modal {
+    background: var(--ui-surface) !important; color: var(--ui-text) !important;
+    border: 1px solid var(--ui-border) !important; border-radius: 6px !important;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, .22) !important; backdrop-filter: none !important;
+}
+body.aol .modal h3,
+body.aol .modal h4 { color: var(--ui-text) !important; font-size: 17px !important; font-weight: 700 !important; }
+body.aol .modal label { color: var(--ui-text-2) !important; font-size: 13px !important; }
+body.aol .modal-overlay { background: rgba(0, 0, 0, .35) !important; backdrop-filter: none !important; }
+
+/* ======================================================================
+   الخريطة: الأزرار والإسناد والـ popup وشريط الإحداثيات
+   ====================================================================== */
+body.aol .leaflet-right { right: var(--aol-bar) !important; }
+body.aol .leaflet-control-attribution {
+    background: rgba(255, 255, 255, .85) !important; color: #4a4a4a !important; font-size: 11px !important;
+}
+body.aol .leaflet-bar,
+body.aol .leaflet-control-zoom {
+    border: 1px solid var(--ui-border) !important; border-radius: var(--aol-radius) !important; box-shadow: 0 1px 4px var(--ui-shadow) !important;
+}
+body.aol .leaflet-bar a {
+    background: var(--ui-surface) !important; color: var(--ui-text) !important; border-bottom-color: var(--ui-border) !important;
+}
+body.aol .leaflet-bar a:hover { background: var(--ui-surface-3) !important; }
+body.aol .leaflet-popup-content-wrapper,
+body.aol .leaflet-popup-tip {
+    background: var(--ui-surface) !important; color: var(--ui-text) !important;
+    border-radius: var(--aol-radius) !important; box-shadow: 0 6px 22px var(--ui-shadow) !important;
+}
+body.aol .leaflet-popup-content { font-size: 13.5px !important; }
+
+body.aol #gisCoordBar {
+    background: var(--ui-surface) !important; color: var(--ui-text) !important;
+    border: 1px solid var(--ui-border) !important; border-radius: var(--aol-radius) !important;
+    box-shadow: 0 1px 4px var(--ui-shadow) !important; backdrop-filter: none !important; font-size: 12.5px !important;
+    left: calc(50% - var(--aol-bar) / 2) !important;
+}
+body.aol #gisCoordBar b { color: var(--aol-brand) !important; }
+body.aol #gisCoordBar .zs { color: var(--ui-text-3) !important; }
+body.aol #gisCoordBar .sep { background: var(--ui-border) !important; }
+body.aol #gisCoordBar button { border-color: var(--ui-border-2) !important; color: var(--ui-text-2) !important; border-radius: var(--aol-radius) !important; }
+body.aol #gisCoordBar button:hover { border-color: var(--aol-brand) !important; color: var(--aol-brand) !important; }
+
+/* الإشعارات */
+body.aol .toast,
+body.aol .gis-toast,
+body.aol [class*="toast"]:not(script) {
+    border-radius: var(--aol-radius) !important; backdrop-filter: none !important;
+}
+
+/* ======================================================================
+   الموبايل: الشريط تحت، واللوحة فوقه بعرض الشاشة
+   ====================================================================== */
+@media (max-width: 760px) {
+    body.aol { --aol-hdr: 52px; --aol-bar: 0px; --aol-dock-h: 62px; }
+    body.aol .header .logo .subtitle,
+    body.aol .header .status { display: none !important; }
+    body.aol .header .logo .title { font-size: 15px !important; }
+    body.aol .header #installAppBtn { padding: 0 10px !important; font-size: 12px !important; }
+    body.aol .header #installAppBtn .aol-hide-sm { display: none !important; }
+
+    /* البحث تحت الهيدر لما اللوحة مقفولة */
+    body.aol #geoSearchWrap {
+        top: calc(var(--app-top) + 10px) !important; left: 12px !important; right: 12px !important;
+        transform: none !important; width: auto !important; z-index: 1500 !important;
+    }
+    body.aol.aol-panel-open #geoSearchWrap { display: none !important; }
+    body.aol .geo-search { background: var(--ui-surface) !important; box-shadow: 0 1px 6px var(--ui-shadow) !important; }
+
+    body.aol #sideDock {
+        top: auto !important; bottom: 0 !important; left: 0 !important; right: 0 !important;
+        width: 100% !important; height: calc(var(--aol-dock-h) + var(--sab, 0px)) !important;
+        flex-direction: row !important; padding: 0 0 var(--sab, 0px) !important;
+        border-left: 0 !important; border-top: 1px solid var(--ui-border) !important;
+        overflow-x: auto !important; overflow-y: hidden !important;
+        box-shadow: 0 -2px 10px rgba(0, 0, 0, .06) !important;
+    }
+    body.aol #sideDock > button,
+    body.aol #sideDock > #advTocHandle {
+        flex: 1 0 64px !important; width: auto !important; height: var(--aol-dock-h) !important; min-height: 0 !important;
+        border-left: 0 !important; border-top: 3px solid transparent !important; gap: 3px !important;
+    }
+    body.aol #sideDock > button.on,
+    body.aol #sideDock > #advTocHandle.on { border-top-color: var(--aol-brand) !important; }
+    body.aol #sideDock .aol-lbl { font-size: 10.5px; }
+    body.aol #sideDock [data-side="settings"] { margin-top: 0 !important; border-top: 3px solid transparent !important; }
+    body.aol #sideDock [data-side="settings"].on { border-top-color: var(--aol-brand) !important; }
+    body.aol #sideDock .aol-lbl { font-size: 10.5px !important; }
+    body.aol #sideDock #advTocBadge { top: 5px; right: calc(50% - 22px); left: auto; }
+
+    body.aol .sidebar,
+    body.aol .sidebar.cc-rail,
+    body.aol #advToc {
+        top: var(--app-top) !important; bottom: calc(var(--aol-dock-h) + var(--sab, 0px)) !important;
+        left: 0 !important; right: 0 !important; width: 100% !important; max-width: none !important;
+        border-left: 0 !important; box-shadow: none !important;
+    }
+    body.aol .sidebar.collapsed,
+    body.aol .sidebar.cc-rail.collapsed,
+    body.aol #advToc:not(.open) { transform: translateY(105%) !important; }
+
+    body.aol .gis-mod-panel {
+        top: auto !important; bottom: calc(var(--aol-dock-h) + var(--sab, 0px) + 8px) !important;
+        left: 8px !important; right: 8px !important; width: auto !important; min-width: 0;
+        max-height: 62vh !important;
+    }
+    body.aol #gisCoordBar {
+        bottom: calc(var(--aol-dock-h) + var(--sab, 0px) + 8px) !important; left: 50% !important;
+    }
+    body.aol .leaflet-bottom { bottom: calc(var(--aol-dock-h) + var(--sab, 0px)) !important; }
+    body.aol .leaflet-right { right: 0 !important; }
+    /* «المزيد»: الأقسام الثانوية في قائمة صغيرة فوق الشريط */
+    body.aol #sideDock [data-aol-more] { display: flex !important; }
+    body.aol #sideDock [data-side="locations"],
+    body.aol #sideDock [data-side="dashboard"],
+    body.aol #sideDock [data-side="export"],
+    body.aol #sideDock [data-side="cloud"],
+    body.aol #sideDock [data-side="settings"] { display: none !important; }
+    body.aol.aol-more #sideDock [data-side="locations"],
+    body.aol.aol-more #sideDock [data-side="dashboard"],
+    body.aol.aol-more #sideDock [data-side="export"],
+    body.aol.aol-more #sideDock [data-side="cloud"],
+    body.aol.aol-more #sideDock [data-side="settings"] {
+        display: flex !important; position: fixed !important; left: 8px !important; right: auto !important;
+        width: 210px !important; height: 48px !important; min-height: 0 !important; flex: none !important;
+        flex-direction: row !important; justify-content: flex-start !important; gap: 12px !important; padding: 0 16px !important;
+        background: var(--ui-surface) !important; border: 1px solid var(--ui-border) !important; border-top: 0 !important;
+        border-radius: 0 !important; box-shadow: -2px 0 12px rgba(0, 0, 0, .10) !important; margin: 0 !important; z-index: 1700 !important;
+    }
+    body.aol.aol-more #sideDock [data-side="locations"] { bottom: calc(var(--aol-dock-h) + var(--sab, 0px) + 8px + 4 * 48px) !important; border-top: 1px solid var(--ui-border) !important; border-radius: var(--aol-radius) var(--aol-radius) 0 0 !important; }
+    body.aol.aol-more #sideDock [data-side="dashboard"] { bottom: calc(var(--aol-dock-h) + var(--sab, 0px) + 8px + 3 * 48px) !important; }
+    body.aol.aol-more #sideDock [data-side="export"] { bottom: calc(var(--aol-dock-h) + var(--sab, 0px) + 8px + 2 * 48px) !important; }
+    body.aol.aol-more #sideDock [data-side="cloud"] { bottom: calc(var(--aol-dock-h) + var(--sab, 0px) + 8px + 1 * 48px) !important; }
+    body.aol.aol-more #sideDock [data-side="settings"] { bottom: calc(var(--aol-dock-h) + var(--sab, 0px) + 8px) !important; border-radius: 0 0 var(--aol-radius) var(--aol-radius) !important; }
+    body.aol.aol-more #sideDock [data-side="locations"] .aol-lbl,
+    body.aol.aol-more #sideDock [data-side="dashboard"] .aol-lbl,
+    body.aol.aol-more #sideDock [data-side="export"] .aol-lbl,
+    body.aol.aol-more #sideDock [data-side="cloud"] .aol-lbl,
+    body.aol.aol-more #sideDock [data-side="settings"] .aol-lbl { font-size: 14px !important; }
+    body.aol.aol-more #sideDock [data-side].on { border-top-color: var(--ui-border) !important; }
+    body.aol.aol-more #sideDock [data-aol-more] { color: var(--aol-brand) !important; }
+    body.aol #sideDock > button,
+    body.aol #sideDock > #advTocHandle { flex: 1 1 0 !important; min-width: 0 !important; }
+}
+
+/* ======================================================================
+   بقايا ألوان الثيم القديم جوه الأقسام والأدوات (الوضع الفاتح)
+   ====================================================================== */
+body.aol .coord-hint,
+body.aol .gx-intro,
+body.aol .gx-note,
+body.aol .osm-info {
+    background: var(--ui-surface-2) !important; color: var(--ui-text-2) !important;
+    border: 0 !important; border-inline-start: 3px solid var(--aol-brand) !important;
+    border-radius: 0 var(--aol-radius) var(--aol-radius) 0 !important;
+    padding: 8px 12px !important; font-size: 12.5px !important; line-height: 1.7 !important;
+}
+body.aol .save-btn {
+    background: var(--aol-brand) !important; background-image: none !important; color: #fff !important;
+    border: 1px solid var(--aol-brand) !important; border-radius: var(--aol-radius) !important; box-shadow: none !important;
+}
+body.aol .save-btn:hover { background: var(--aol-brand-hover) !important; }
+body.aol .tool-format-row { gap: 8px !important; align-items: stretch !important; }
+body.aol .tool-format-row > button:not(.save-btn),
+body.aol .save-row > button:not(.save-btn) { min-width: 72px !important; white-space: nowrap !important; padding: 0 10px !important; }
+
+/* تبويب التصدير */
+body.aol .gx-sec-h { color: var(--ui-text) !important; font-size: 14px !important; font-weight: 700 !important; }
+body.aol .gx-ic,
+body.aol .gx-portal .gx-ic2,
+body.aol .gx-card .gx-ic2 {
+    background: var(--aol-brand-tint) !important; color: var(--aol-brand) !important; border-radius: var(--aol-radius) !important;
+}
+body.aol .gx-card,
+body.aol .gx-out,
+body.aol .osm-btn,
+body.aol .osm-fmt {
+    background: var(--ui-surface) !important; border: 1px solid var(--ui-border) !important;
+    border-radius: var(--aol-radius) !important; color: var(--ui-text) !important; box-shadow: none !important;
+}
+body.aol .gx-card:hover,
+body.aol .gx-out:hover,
+body.aol .osm-btn:hover,
+body.aol .osm-fmt:hover {
+    border-color: var(--aol-brand) !important; background: var(--aol-brand-tint) !important; transform: none !important; box-shadow: none !important;
+}
+body.aol .gx-name { font-size: 13.5px !important; font-weight: 700 !important; }
+body.aol .gx-count { font-size: 13px !important; font-weight: 600 !important; filter: brightness(.75) saturate(1.2); }
+body.aol .gx-desc { font-size: 12px !important; color: var(--ui-text-3) !important; }
+body.aol .osm-fmt i { color: var(--aol-brand) !important; }
+
+/* بطاقات الأدوات والإشعارات من gis-core */
+body.aol .gis-mod-card { background: var(--ui-surface) !important; border-color: var(--ui-border) !important; border-radius: var(--aol-radius) !important; box-shadow: none !important; }
+body.aol .gis-mod-card:hover { border-color: var(--aol-brand) !important; background: var(--aol-brand-tint) !important; transform: none !important; }
+body.aol .gis-mod-badge { background: var(--aol-brand-tint) !important; color: var(--aol-brand) !important; }
+body.aol .gis-toast {
+    background: var(--ui-surface) !important; color: var(--ui-text) !important;
+    border: 1px solid var(--ui-border) !important; box-shadow: 0 8px 24px var(--ui-shadow) !important;
+}
+
+/* ألوان مكتوبة جوه الـ style مباشرة (كانت معمولة للخلفية الداكنة) */
+html[data-theme="light"] body.aol [style*="color:#5eead4"],
+html[data-theme="light"] body.aol [style*="color:#7dd3fc"],
+html[data-theme="light"] body.aol [style*="color:#38bdf8"],
+html[data-theme="light"] body.aol [style*="color:#a7f3d0"] { color: var(--aol-brand) !important; }
+html[data-theme="light"] body.aol [style*="color:#e2e8f0"],
+html[data-theme="light"] body.aol [style*="color:#cbd5e1"] { color: var(--ui-text) !important; }
+html[data-theme="light"] body.aol [style*="color:#94a3b8"] { color: var(--ui-text-3) !important; }
+html[data-theme="light"] body.aol [style*="color:#fbbf24"] { color: var(--ui-warn) !important; }
+body.aol #advTocHandle .aol-lbl {
+    background: transparent !important; padding: 0 !important; border-radius: 0 !important;
+    font-weight: 500 !important; min-width: 0 !important;
+}
+/* كروت المصدّرات المتخصصة: عمود واحد عشان الكلام ميتكسرش */
+body.aol .sidebar .gx-grid:has(.gx-card) { grid-template-columns: 1fr !important; }
+body.aol .sidebar .gx-card { padding: 12px 14px !important; }
+body.aol .tool-format-row > button:not(.save-btn),
+body.aol .save-row > button:not(.save-btn) { flex: 0 0 auto !important; width: auto !important; overflow: visible !important; }

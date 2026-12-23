@@ -12,7 +12,7 @@
     var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
     function read() {
-        try { return localStorage.getItem(KEY) || 'dark'; } catch (e) { return 'dark'; }
+        try { return localStorage.getItem(KEY) || 'light'; } catch (e) { return 'light'; }
     }
 
     function save(v) {
@@ -39,7 +39,7 @@
         root.setAttribute('data-theme', dark ? 'dark' : 'light');
         if (document.body) { document.body.classList.toggle('theme-light', !dark); }
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) { meta.setAttribute('content', dark ? '#04121f' : '#0a2a44'); }
+        if (meta) { meta.setAttribute('content', dark ? '#2b2b2b' : '#ffffff'); }
         paintButton(dark);
         return dark;
     }

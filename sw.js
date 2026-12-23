@@ -6,7 +6,7 @@
       ويعمل بدون إنترنت عند انقطاعه.
    ================================================================ */
 
-const VERSION = 'gis-water-v60';
+const VERSION = 'gis-water-v61';
 const CACHE = VERSION + '-cache';
 
 /* ملفات التطبيق الأساسية (نخزّنها عند التثبيت) */
@@ -56,6 +56,8 @@ const CORE_ASSETS = [
     './js/gis-usage.js',
     './js/gis-dxf.js',
     './js/gis-z.js',
+    './js/gis-aol.js',
+    './js/gis-aol.css',
     './icons/logo.png',
     './icons/favicon-32.png',
     './icons/icon-192.png',
@@ -87,7 +89,8 @@ const CDN_ASSETS = [
     'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
     'https://cdn.jsdelivr.net/npm/dxf-parser@1.1.2/dist/dxf-parser.js',
     'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js',
-    'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap'
+    'https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap',
+    'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap'
 ];
 
 /* ---------- التثبيت: تخزين الملفات الأساسية ---------- */

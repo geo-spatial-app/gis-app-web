@@ -20,6 +20,8 @@
         /* العلامة والهيدر */
         ['منصة جغرافية', 'Geo Platform'],
         ['جدول البيانات', 'Attribute table'],
+        ['مفيش بيانات لسه — ارفع ملف أو ارسم', 'No data yet — upload a file or draw'],
+        ['اسحب لتغيير العرض', 'Drag to resize'],
         ['الرسومات', 'Drawings'],
         ['اتعمل النطاق العازل', 'Buffer created'],
         ['المسافة', 'Distance'],

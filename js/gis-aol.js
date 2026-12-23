@@ -23,6 +23,7 @@
         export: ['التصدير', 'Export'],
         cloud: ['السحابة', 'Cloud'],
         settings: ['الإعدادات', 'Settings'],
+        table: ['الجدول', 'Table'],
         more: ['المزيد', 'More']
     };
     var ICONS = {
@@ -43,6 +44,8 @@
         if (typeof window.setSidePanel === 'function') { window.setSidePanel(false); }
         else if (sidebar) { sidebar.classList.add('collapsed'); }
     }
+    function tableOpen() { return typeof window.gisTableIsOpen === 'function' && window.gisTableIsOpen(); }
+    function closeTable() { if (tableOpen()) { var c = document.getElementById('dtClose'); if (c) { c.click(); } } }
     function closeToc() { try { if (window.AdvancedTOC && tocOpen()) { window.AdvancedTOC.close(); } } catch (e) {} }
 
     function addLabels() {
@@ -78,7 +81,7 @@
         }
         /* لوحة واحدة بس: فتح الطبقات يقفل اللوحة الجانبية */
         handle.addEventListener('click', function () {
-            setTimeout(function () { if (tocOpen()) { closeSidebar(); } sync(); }, 0);
+            setTimeout(function () { if (tocOpen()) { closeSidebar(); closeTable(); } sync(); }, 0);
         });
         var badge = document.getElementById('advTocBadge');
         if (badge) {
@@ -100,12 +103,16 @@
                 return;
             }
             closeToc();
+            closeTable();
         }, true);
     }
 
     function sync() {
-        var open = isOpen(), tab = activeTab(), tocOn = tocOpen();
-        document.body.classList.toggle('aol-panel-open', open || tocOn);
+        var open = isOpen(), tab = activeTab(), tocOn = tocOpen(), tblOn = tableOpen();
+        document.body.classList.toggle('aol-panel-open', open || tocOn || tblOn);
+        document.body.classList.toggle('aol-table-open', tblOn);
+        var tb = document.getElementById('aolTableBtn');
+        if (tb) { tb.classList.toggle('on', tblOn); if (tblOn) { var bd = document.getElementById('aolTableBadge'); if (bd) { bd.textContent = ''; } } }
         Array.prototype.forEach.call(dock.querySelectorAll('button[data-side]'), function (b) {
             b.classList.toggle('on', !tocOn && open && b.getAttribute('data-side') === tab);
         });
@@ -153,6 +160,57 @@
         });
     }
 
+    /* زرار «الجدول»: يفتح/يقفل جدول البيانات كلوحة جانبية، وعليه عدّاد النتائج الجديدة */
+    function addTableButton() {
+        if (document.getElementById('aolTableBtn')) { return; }
+        var b = document.createElement('button');
+        b.type = 'button'; b.id = 'aolTableBtn'; b.title = label('table');
+        b.innerHTML = '<i class="fas fa-table"></i><span class="aol-lbl"></span><span id="aolTableBadge"></span>';
+        b.querySelector('.aol-lbl').textContent = label('table');
+        b.setAttribute('data-aol-key', 'table');
+        b.addEventListener('click', function () {
+            document.body.classList.remove('aol-more');
+            if (!tableOpen()) { closeSidebar(); closeToc(); }
+            if (typeof window.gisToggleTable === 'function') { window.gisToggleTable(); }
+            setTimeout(sync, 0);
+        });
+        dock.appendChild(b);
+        var modal = document.getElementById('dataTableModal');
+        if (modal) {
+            new MutationObserver(function () {
+                if (tableOpen()) {
+                    if (isOpen()) { closeSidebar(); } closeToc();
+                    if (window.innerWidth <= 760 && window.GIS && GIS.closePanel) { try { GIS.closePanel(); } catch (e) {} }
+                }
+                sync();
+            }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+            var panel = modal.querySelector('.bs-panel');
+            if (panel && !document.getElementById('aolTblResize')) {
+                var r = document.createElement('div'); r.id = 'aolTblResize'; r.title = T('اسحب لتغيير العرض', 'Drag to resize');
+                panel.style.position = 'relative';
+                panel.appendChild(r);
+                try { var w = parseInt(localStorage.getItem('gisAolTableW'), 10); if (w > 300) { document.body.style.setProperty('--aol-table', w + 'px'); } } catch (e) {}
+                r.addEventListener('pointerdown', function (e) {
+                    e.preventDefault();
+                    var right = modal.getBoundingClientRect().right;
+                    document.body.classList.add('aol-tbl-drag');
+                    function mv(ev) { var w = Math.max(340, Math.min(window.innerWidth - 120, right - ev.clientX)); document.body.style.setProperty('--aol-table', w + 'px'); }
+                    function up() {
+                        document.body.classList.remove('aol-tbl-drag');
+                        window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+                        try { localStorage.setItem('gisAolTableW', String(Math.round(modal.getBoundingClientRect().width))); } catch (e) {}
+                    }
+                    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+                });
+            }
+        }
+        document.addEventListener('gis:result', function () {
+            if (tableOpen()) { return; }
+            var bd = document.getElementById('aolTableBadge');
+            if (bd) { bd.textContent = String((parseInt(bd.textContent, 10) || 0) + 1); }
+        });
+    }
+
     function moveInstall() {
         var btn = document.getElementById('installAppBtn');
         var actions = document.querySelector('.header .header-actions');
@@ -172,6 +230,7 @@
         addLabels();
         moveLayersHandle();
         addMore();
+        addTableButton();
         bindDock();
         sync();
         new MutationObserver(sync).observe(sidebar, { attributes: true, attributeFilter: ['class'], subtree: true });
@@ -181,7 +240,7 @@
         moveInstall();
         window.addEventListener('gis:lang', function () {
             Array.prototype.forEach.call(dock.querySelectorAll('.aol-lbl'), function (s) {
-                var b = s.parentNode, side = b.getAttribute('data-side') || (b.id === 'advTocHandle' ? 'layers' : (b.hasAttribute('data-aol-more') ? 'more' : ''));
+                var b = s.parentNode, side = b.getAttribute('data-side') || b.getAttribute('data-aol-key') || (b.id === 'advTocHandle' ? 'layers' : (b.hasAttribute('data-aol-more') ? 'more' : ''));
                 if (side) { s.textContent = label(side); }
             });
             var t = sidebar.querySelector('.side-head .sh-title');

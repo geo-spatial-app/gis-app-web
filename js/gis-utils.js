@@ -160,7 +160,7 @@
         opts = opts || {};
         if (typeof window.gisAddLayer !== 'function') { return null; }
         var entry = window.gisAddLayer(name, fcOrFeatures, opts);
-        if (entry && opts.open !== false) { showTable(entry); }
+        if (entry) { showIfOpen(entry, opts); }
         try { document.dispatchEvent(new CustomEvent('gis:result', { detail: { fileId: entry && entry.id, name: entry && entry.name, tool: opts.tool || '' } })); } catch (e) {}
         return entry;
     }
@@ -171,18 +171,26 @@
         if (!fe && (target === 'all' || target === 'allfiles') && typeof window.gisRerenderFile === 'function') {
             files().forEach(function (f) { window.gisRerenderFile(f); });
             fe = activeFile();
-            if (fe && opts.open !== false) { showTable(fe); }
+            if (fe) { showIfOpen(fe, opts); }
+            try { document.dispatchEvent(new CustomEvent('gis:result', { detail: { fileId: fe && fe.id, fields: fieldNames || [] } })); } catch (e) {}
             return;
         }
         if (fe) {
             if (typeof window.gisRerenderFile === 'function') { window.gisRerenderFile(fe); }
-            if (opts.open !== false) { showTable(fe); }
+            showIfOpen(fe, opts);
         } else {
             try { if (typeof customFeaturesData !== 'undefined') { customFeaturesData.forEach(function (cf) { if (typeof bindCustomPopup === 'function') { bindCustomPopup(cf); } }); } } catch (e) {}
             try { if (typeof scheduleAutosave === 'function') { scheduleAutosave(); } } catch (e) {}
-            if (opts.open !== false) { showTable(null); }
+            showIfOpen(null, opts);
         }
         try { document.dispatchEvent(new CustomEvent('gis:result', { detail: { fileId: fe && fe.id, fields: fieldNames || [] } })); } catch (e) {}
+    }
+    // الجدول ما بيفتحش لوحده: لو مفتوح بيتنقل للنتيجة، ولو مقفول زرار «الجدول» بياخد علامة
+    function showIfOpen(fe, opts) {
+        if (opts && opts.open === false) { return; }
+        if (opts && opts.open === true) { showTable(fe); return; }
+        window.__lastAttrSource = fe && fe.id != null ? { type: 'file', id: fe.id } : { type: 'custom' };
+        if (typeof window.gisTableIsOpen === 'function' && window.gisTableIsOpen()) { showTable(fe); }
     }
     function showTable(fileEntry) {
         if (typeof window.gisOpenTable !== 'function') { return; }

@@ -2914,6 +2914,22 @@
     window.openDataTable = function (fileId) { openAttrTableFor({ type: 'file', id: fileId }); };
 
     window.gisOpenTable = function (source) { try { openAttrTableFor(source); } catch (e) { console.error(e); } };
+    window.gisTableIsOpen = function () { const m = document.getElementById('dataTableModal'); return !!(m && m.classList.contains('active')); };
+    // يفتح الجدول على آخر طبقة اتعرضت (أو آخر ملف) — ويقفله لو مفتوح
+    window.gisToggleTable = function (force) {
+        const m = document.getElementById('dataTableModal');
+        if (window.gisTableIsOpen() && force !== true) { const c = document.getElementById('dtClose'); if (c) c.click(); return false; }
+        let src = window.__lastAttrSource;
+        if (src && src.type === 'file' && !uploadedFiles.some(f => f.id === src.id)) src = null;
+        if (src && src.type === 'custom' && !customFeaturesData.length) src = null;
+        if (!src) {
+            const last = uploadedFiles[uploadedFiles.length - 1];
+            src = last ? { type: 'file', id: last.id } : (customFeaturesData.length ? { type: 'custom' } : null);
+        }
+        if (!src) { showSaveStatus('مفيش بيانات لسه — ارفع ملف أو ارسم'); return false; }
+        openAttrTableFor(src);
+        return true;
+    };
     const TOOL_TAG = { buffer: 'عازل', geoprocessing: 'تحليل', voronoi: 'ثيسن', hull: 'مغلّف', trace: 'شبكة', filter: 'فلتر', osm: 'OSM' };
     // تبويب لكل طبقة جوه الجدول نفسه: كل النتائج في مكان واحد
     function renderLayerTabs() {
@@ -2939,6 +2955,7 @@
     };
     function openAttrTableFor(source) {
         attrSource = source || { type: 'custom' };
+        window.__lastAttrSource = attrSource;
         attrSelected = null;
         const rows = collectAttrRows();
         if (!rows.length) { alert('No records to display in the table.'); return; }
@@ -3024,7 +3041,7 @@
                 : '';
             return `<th>${escapeHtml(c.name)}${del}</th>`;
         }).join('');
-        const head = `<tr><th>#</th><th>Type</th><th>Name</th><th>Description</th><th>UTM Zone</th><th>Easting (E)</th><th>Northing (N)</th><th>Length (m)</th><th>Area (m²)</th>${dynHead}${editable ? '<th>Actions</th>' : ''}</tr>`;
+        const head = `<tr><th>#</th><th>Type</th><th>Name</th>${dynHead}<th>Description</th><th>UTM Zone</th><th>Easting (E)</th><th>Northing (N)</th><th>Length (m)</th><th>Area (m²)</th>${editable ? '<th>Actions</th>' : ''}</tr>`;
         let body = '';
         list.forEach((r, i) => {
             const u = featureUTM(r.geojson) || {};
@@ -3068,13 +3085,13 @@
                 <td class="dt-idx">${r.idx}</td>
                 <td><span class="attr-badge ${kindCls}">${escapeHtml(r.kindLabel || '—')}</span></td>
                 <td>${nameCell}</td>
+                ${dynCells}
                 <td>${descCell}</td>
                 <td><span class="attr-ro">${u.zone || ''}${u.hemisphere || ''}</span></td>
                 <td>${eCell}</td>
                 <td>${nCell}</td>
                 <td><span class="attr-ro">${len ? len.toFixed(2) : '—'}</span></td>
                 <td><span class="attr-ro">${area ? area.toFixed(2) : '—'}</span></td>
-                ${dynCells}
                 ${delCell}
             </tr>`;
         });

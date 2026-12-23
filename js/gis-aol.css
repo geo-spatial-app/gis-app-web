@@ -755,3 +755,58 @@ body.aol .sidebar .gx-grid:has(.gx-card) { grid-template-columns: 1fr !important
 body.aol .sidebar .gx-card { padding: 12px 14px !important; }
 body.aol .tool-format-row > button:not(.save-btn),
 body.aol .save-row > button:not(.save-btn) { flex: 0 0 auto !important; width: auto !important; overflow: visible !important; }
+
+/* ======================================================================
+   جدول البيانات — لوحة جانبية بتتفتح من زرار «الجدول» (مش بتغطي الخريطة)
+   ====================================================================== */
+body.aol #sideDock #aolTableBtn { order: 3; }
+body.aol #sideDock #aolTableBadge {
+    position: absolute; top: 6px; right: calc(50% - 22px); min-width: 16px; height: 16px; padding: 0 4px;
+    border-radius: 8px; background: #d83020; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center;
+}
+body.aol #sideDock #aolTableBadge:empty { display: none; }
+
+body.aol #dataTableModal.modal-overlay {
+    top: var(--app-top) !important; bottom: 0 !important; right: var(--aol-bar) !important; left: auto !important;
+    width: var(--aol-table, 620px) !important; max-width: calc(100vw - var(--aol-bar) - 48px) !important; height: auto !important;
+    background: transparent !important; backdrop-filter: none !important; z-index: 1620 !important;
+    align-items: stretch !important; justify-content: stretch !important;
+}
+body.aol #dataTableModal .bs-panel {
+    width: 100% !important; max-width: none !important; height: 100% !important; max-height: none !important;
+    border-radius: 0 !important; margin: 0 !important; padding: 0 14px 10px !important;
+    border-left: 1px solid var(--ui-border) !important; box-shadow: 6px 0 16px rgba(0, 0, 0, .08) !important;
+    animation: aolTblIn .2s ease !important;
+}
+@keyframes aolTblIn { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+body.aol #dataTableModal .bs-grip { display: none !important; }
+body.aol #dataTableModal .bs-head { padding: 12px 0 8px; flex-wrap: wrap; row-gap: 8px; }
+body.aol #dataTableModal .bs-head h3 { font-size: 15px; min-width: 0; flex: 1 1 160px; }
+body.aol #dataTableModal .bs-head h3 #dtTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.aol #dataTableModal .bs-tools { gap: 4px; flex-wrap: nowrap; }
+body.aol #dataTableModal .bs-tools .attr-btn { padding: 6px 9px !important; font-size: 12px !important; }
+body.aol #dataTableModal .bs-tools .attr-btn span { display: none; }
+body.aol #dataTableModal .dt-layer-tabs { padding: 0; margin: 0 -14px; padding: 0 10px; }
+/* مقبض لتغيير العرض (الطرف الشمال) */
+body.aol #aolTblResize {
+    position: absolute; top: 0; bottom: 0; left: -4px; width: 8px; cursor: ew-resize; z-index: 2;
+}
+body.aol #aolTblResize::after {
+    content: ''; position: absolute; top: 50%; left: 2px; width: 4px; height: 44px; margin-top: -22px;
+    border-radius: 3px; background: var(--ui-border-2, #c4c4c4); opacity: 0; transition: opacity .15s;
+}
+body.aol #aolTblResize:hover::after, body.aol.aol-tbl-drag #aolTblResize::after { opacity: 1; }
+body.aol.aol-tbl-drag, body.aol.aol-tbl-drag * { cursor: ew-resize !important; user-select: none !important; }
+
+@media (max-width: 760px) {
+    body.aol #dataTableModal.modal-overlay {
+        top: var(--app-top) !important; bottom: calc(var(--aol-dock-h) + var(--sab, 0px)) !important;
+        left: 0 !important; right: 0 !important; width: 100% !important; max-width: none !important;
+    }
+    body.aol #dataTableModal .bs-panel { border-left: 0 !important; box-shadow: none !important; padding: 0 10px 8px !important; }
+    body.aol #aolTblResize { display: none; }
+    body.aol #sideDock #aolTableBadge { top: 5px; }
+}
+@media (min-width: 761px) {
+    body.aol.aol-table-open #gisCoordBar { left: calc((100vw - var(--aol-bar) - min(var(--aol-table, 620px), calc(100vw - var(--aol-bar) - 48px))) / 2) !important; }
+}

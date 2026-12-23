@@ -768,7 +768,7 @@ body.aol #sideDock #aolTableBadge:empty { display: none; }
 
 body.aol #dataTableModal.modal-overlay {
     top: var(--app-top) !important; bottom: 0 !important; right: var(--aol-bar) !important; left: auto !important;
-    width: var(--aol-table, 620px) !important; max-width: calc(100vw - var(--aol-bar) - 48px) !important; height: auto !important;
+    width: var(--aol-table, 640px) !important; max-width: calc(100vw - var(--aol-bar) - 48px) !important; height: auto !important;
     background: transparent !important; backdrop-filter: none !important; z-index: 1620 !important;
     align-items: stretch !important; justify-content: stretch !important;
 }
@@ -808,5 +808,70 @@ body.aol.aol-tbl-drag, body.aol.aol-tbl-drag * { cursor: ew-resize !important; u
     body.aol #sideDock #aolTableBadge { top: 5px; }
 }
 @media (min-width: 761px) {
-    body.aol.aol-table-open #gisCoordBar { left: calc((100vw - var(--aol-bar) - min(var(--aol-table, 620px), calc(100vw - var(--aol-bar) - 48px))) / 2) !important; }
+    body.aol.aol-table-open #gisCoordBar { left: calc((100vw - var(--aol-bar) - min(var(--aol-table, 640px), calc(100vw - var(--aol-bar) - 48px))) / 2) !important; }
+}
+
+/* ======================================================================
+   المقاسات المعتمدة لكل تبويب (كمبيوتر) — قيمة واحدة لكل لوحة
+   البيانات 360 · الطبقات 400 · الأدوات 360 · الرسم 360 · المواقع 360
+   الإحصائيات 420 · التصدير 400 · السحابة 360 · الإعدادات 380
+   الجدول 640 (قابل للسحب 420–90%) · لوحة الأداة 380
+   رأس كل لوحة 52px · هامش داخلي 16px · زر/حقل 36px · خط المحتوى 13–14px
+   ====================================================================== */
+html body.aol.aol { --aol-panel: 360px; --aol-tool: 380px; }
+html body.aol.aol[data-aol-tab="files"]     { --aol-panel: 360px; }
+html body.aol.aol[data-aol-tab="layers"]    { --aol-panel: 400px; }
+html body.aol.aol[data-aol-tab="tools"]     { --aol-panel: 360px; }
+html body.aol.aol[data-aol-tab="draw"]      { --aol-panel: 360px; }
+html body.aol.aol[data-aol-tab="locations"] { --aol-panel: 360px; }
+html body.aol.aol[data-aol-tab="dashboard"] { --aol-panel: 420px; }
+html body.aol.aol[data-aol-tab="export"]    { --aol-panel: 400px; }
+html body.aol.aol[data-aol-tab="cloud"]     { --aol-panel: 360px; }
+html body.aol.aol[data-aol-tab="settings"]  { --aol-panel: 380px; }
+
+@media (min-width: 761px) {
+    body.aol .sidebar, body.aol .sidebar.cc-rail, body.aol #advToc {
+        width: min(var(--aol-panel), calc(100vw - var(--aol-bar) - 320px)) !important;
+        transition: width .18s ease, transform .22s ease, opacity .18s ease !important;
+    }
+    body.aol .gis-mod-panel {
+        width: min(var(--aol-tool), calc(100vw - var(--aol-bar) - var(--aol-panel) - 36px)) !important; min-width: 320px;
+    }
+    body.aol #dataTableModal.modal-overlay { min-width: 420px; }
+
+    /* رأس موحّد 52px لكل اللوحات */
+    body.aol .sidebar .side-head,
+    body.aol #advToc .advtoc-head,
+    body.aol .gis-mod-panel .gis-mod-panel-head,
+    body.aol #dataTableModal .bs-head { min-height: 52px !important; box-sizing: border-box; }
+    body.aol #advToc .advtoc-head { padding: 0 16px !important; display: flex; align-items: center; }
+    body.aol #dataTableModal .bs-head { padding: 8px 0 !important; }
+
+    /* سُلّم الارتفاعات: زر أساسي 40 · حقل/قائمة 36 · زر أيقونة في الرأس 32 · زر صغير جوه صف 28 */
+    body.aol .upload-btn, body.aol .save-btn, body.aol .export-btn, body.aol .add-btn,
+    body.aol .set-btn, body.aol .draw-tool-btn, body.aol .gx-out, body.aol .lang-opt,
+    body.aol #tab-cloud .content-btn, body.aol #tab-cloud button:not(.sh-btn),
+    body.aol .gis-mod-panel button:not(.gis-mod-panel-close):not([data-rc="zoom"]):not([data-rc="del"]),
+    body.aol #dataTableModal .bs-tools .attr-btn, body.aol #dataTableModal .dt-filterbar button {
+        height: 40px !important; min-height: 40px !important; padding-top: 0 !important; padding-bottom: 0 !important;
+        font-size: 13px !important; box-sizing: border-box !important; line-height: 1.2 !important;
+    }
+    body.aol .gis-mod-panel [data-rc="zoom"], body.aol .gis-mod-panel [data-rc="del"] { height: 40px !important; width: 40px !important; padding: 0 !important; }
+    body.aol .sidebar input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+    body.aol .sidebar select, body.aol .gis-mod-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+    body.aol .gis-mod-panel select, body.aol #dataTableModal .data-table-search, body.aol #dataTableModal select,
+    body.aol #dataTableModal .dt-filterbar input {
+        height: 36px !important; min-height: 36px !important; box-sizing: border-box !important; font-size: 13.5px !important;
+    }
+    body.aol #dataTableModal .attr-edit { height: 30px !important; min-height: 30px !important; font-size: 13px !important; }
+    body.aol .sidebar .side-head .sh-btn, body.aol #advToc .advtoc-x { width: 32px !important; height: 32px !important; min-height: 32px !important; }
+    body.aol .file-item .table-btn, body.aol .file-item .delete-btn, body.aol .file-item button,
+    body.aol #advToc .advtoc-menu-btn, body.aol #advToc .advtoc-del-btn, body.aol #advToc .g-btn {
+        width: 28px !important; height: 28px !important; min-height: 28px !important; padding: 0 !important; box-sizing: border-box !important;
+    }
+    body.aol .sidebar .cc-chip { height: 32px !important; min-height: 32px !important; width: auto !important; padding: 0 12px !important; }
+    body.aol .sidebar .cc-btn { height: 36px !important; min-height: 36px !important; box-sizing: border-box !important; }
+    body.aol #advToc .advtoc-search { height: 36px !important; box-sizing: border-box; padding-top: 0 !important; padding-bottom: 0 !important; }
+    body.aol #advToc #advTocSearch { height: 100% !important; min-height: 0 !important; }
+    body.aol .sidebar .content, body.aol .gis-mod-panel .gis-mod-panel-body { font-size: 13.5px; }
 }

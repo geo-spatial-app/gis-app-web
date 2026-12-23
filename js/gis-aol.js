@@ -111,6 +111,7 @@
         var open = isOpen(), tab = activeTab(), tocOn = tocOpen(), tblOn = tableOpen();
         document.body.classList.toggle('aol-panel-open', open || tocOn || tblOn);
         document.body.classList.toggle('aol-table-open', tblOn);
+        document.body.setAttribute('data-aol-tab', tblOn ? 'table' : (tocOn ? 'layers' : (open && tab ? tab : '')));
         var tb = document.getElementById('aolTableBtn');
         if (tb) { tb.classList.toggle('on', tblOn); if (tblOn) { var bd = document.getElementById('aolTableBadge'); if (bd) { bd.textContent = ''; } } }
         Array.prototype.forEach.call(dock.querySelectorAll('button[data-side]'), function (b) {
